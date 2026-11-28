@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from src.common import VAL_IMAGES, load_image
-from src.evalcoco import coco_ap, to_coco_json
+from src.evalcoco import coco_ap, to_coco_array
 from src.heads import HEADS, detections, raw_to_heads
 from src.decode import sigmoid
 
@@ -115,12 +115,12 @@ def dump(runner, image_ids: list[int], out_dir: Path, ref: dict | None = None, k
             d = dets[h]
             buf[h]["dets"].append({"anchor": d["anchor"].astype(np.int32), "box": d["boxes"].astype(np.float32),
                                    "score": d["scores"].astype(np.float32), "cls": d["cls"].astype(np.int16)})
-            coco[h] += to_coco_json(iid, d["boxes"], d["scores"], d["cls"])
+            coco[h].append(to_coco_array(iid, d["boxes"], d["scores"], d["cls"]))  # compact rows, not dicts
             n_empty[h] += int(len(d["scores"]) == 0)
         if n % SHARD == 0 or n == len(image_ids):
             _flush(out_dir / f"shard_{shard:03d}.npz", buf)
             buf, shard = _new_buf(), shard + 1
-    res = {h: coco_ap(coco[h], image_ids) for h in HEADS}
+    res = {h: coco_ap(np.concatenate(coco[h]) if coco[h] else np.zeros((0, 7)), image_ids) for h in HEADS}
     res["images_with_no_dets"] = n_empty
     res["seconds"] = round(time.time() - t0, 1)
     return res

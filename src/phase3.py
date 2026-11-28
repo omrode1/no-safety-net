@@ -42,8 +42,8 @@ K_OWN = 300  # each dump's own candidate budget (Phase 2 --k)
 # ---------------------------------------------------------------- loading
 
 def load_gt(image_ids) -> dict:
-    # Read the small per-subset GT file (built once by tide_eval.subset_gt), not the 450 MB instances_val2017.json:
-    # parsing the full file takes 1-2 GB of RAM, and the YOLOv10n Phase 3 run was killed for low memory (NOTES).
+    # Read the small per-subset GT file (built once by tide_eval.subset_gt) instead of re-parsing the full annotations:
+    # (The YOLOv10n Phase 3 low-memory kill was first blamed on this parse; the file is only 20 MB, so that was unlikely.)
     from src.tide_eval import subset_gt
 
     d = json.loads(subset_gt(image_ids).read_text())
