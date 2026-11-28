@@ -42,7 +42,8 @@ def step_names(cfg: dict) -> list[str]:
 def int8_tag(cfg: dict, seed: int) -> str:
     pt = "_pt" if cfg.get("per_tensor", False) else ""  # older configs predate the flag
     wb = f"_w{cfg['weight_bits']}" if cfg.get("weight_bits", 8) < 8 else ""
-    return f"int8_{cfg['method']}_n{cfg['n_calib']}_{cfg['act']}{pt}{wb}{'_fout' if cfg['out_float'] else ''}_s{seed}"
+    kf = f"_kf{cfg['kf_tag']}" if cfg.get("keep_float") else ""
+    return f"int8_{cfg['method']}_n{cfg['n_calib']}_{cfg['act']}{pt}{wb}{kf}{'_fout' if cfg['out_float'] else ''}_s{seed}"
 
 
 def run_step(run: Path, cfg: dict, name: str) -> None:
@@ -84,7 +85,7 @@ def run_step(run: Path, cfg: dict, name: str) -> None:
                     wb_info = json.loads(Path(str(base) + ".json").read_text())
                 recipe = quantize(base, model, seed=seed, n_calib=cfg["n_calib"], method=cfg["method"],
                                   per_channel=not cfg.get("per_tensor", False), act=cfg["act"],
-                                  out_float=cfg["out_float"])
+                                  out_float=cfg["out_float"], keep_float=cfg.get("keep_float"))
                 if wb_info:
                     recipe["weight_bits"] = wb_info
                     Path(str(model) + ".json").write_text(json.dumps(recipe, indent=2))
@@ -126,6 +127,8 @@ def main() -> None:
     ap.add_argument("--out-float", action="store_true", help="keep head outputs float (ablation)")
     ap.add_argument("--per-tensor", action="store_true", help="per-tensor INT8 weights (harsher dose)")
     ap.add_argument("--weight-bits", type=int, default=8, help="round weights to N<8 bits before INT8 (dose)")
+    ap.add_argument("--keep-float", default=None, help="regex: nodes kept in FP32 (mixed precision)")
+    ap.add_argument("--kf-tag", default=None, help="short name for --keep-float in config names, e.g. o2ocls")
     ap.add_argument("--no-fp16", action="store_true")
     ap.add_argument("--k", type=int, default=300)
     ap.add_argument("--resume", type=Path, help="continue an existing run dir (its config wins)")
@@ -137,6 +140,8 @@ def main() -> None:
         run_step(run, json.loads((run / "config.json").read_text()), a.worker[1])
         return
 
+    if a.keep_float and not a.kf_tag:
+        raise SystemExit("--keep-float needs --kf-tag (a short name used in config names)")
     if a.resume:
         run = a.resume.resolve()
         cfg = json.loads((run / "config.json").read_text())

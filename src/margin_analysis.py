@@ -33,8 +33,10 @@ def label(src: Path) -> str:
     cfgs = sorted(p.name for p in (src / "dumps").iterdir() if p.name != "fp32")
     fam = next((family_of(c) for c in cfgs if family_of(c).endswith("_emu")), "?")
     w = re.search(r"_w(\d+)_", fam)
-    return f"{model} " + (f"W{w.group(1)}A8" if w else ("per-tensor" if "_pt" in fam else
-                                                        f"MinMax-{re.search(r'_n(\d+)_', fam).group(1)}"))
+    kf = re.search(r"_kf([a-z0-9]+)_", fam)
+    base = (f"W{w.group(1)}A8" if w else ("per-tensor" if "_pt" in fam else
+                                          f"MinMax-{re.search(r'_n(\d+)_', fam).group(1)}"))
+    return f"{model} {base}" + (f" keep-FP32 {kf.group(1)}" if kf else "")
 
 
 def rec(d, gt):

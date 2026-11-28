@@ -1,0 +1,18 @@
+{
+  "analysis": "margin x shift (P5 follow-up)",
+  "sources": [
+    "2026-11-28_phase2-yolo26n-subset500_172623",
+    "2026-11-28_phase2-yolo26n-subset500_232530",
+    "2026-11-28_phase2-yolo26n-subset500_233712",
+    "2026-11-28_phase2-yolov10n-subset500_190724",
+    "2026-11-28_phase2-yolov10n-subset500_234633",
+    "2026-11-28_phase2-yolov10n-subset500_235632"
+  ],
+  "bootstrap": 1000,
+  "split": "A even (threshold), B odd (evaluate)",
+  "git": {
+    "commit": "718b7beca20de4f8754e3b1d68d0d406c97dc2e6",
+    "branch": "feat/cls-branch",
+    "dirty": true
+  }
+}
