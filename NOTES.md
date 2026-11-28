@@ -262,3 +262,34 @@ kept running in parallel with a resume job. (1) YOLO26n MinMax-128 stopped after
 `--resume` (`runs/2026-11-28_phase2-yolo26n-subset500_204144/`). (2) Phase 3 picked "the newest phase2 dir", which was the other job's
 half-finished run, and crashed with KeyError (`runs/…_phase3-…_210128/`, kept). Fixed: the script now reads the run dir that Phase 2 prints;
 `dose.py` keeps one row per (model, setting). Duplicate runs `…_204421`/`…_205441` (1024) and `…_205005`/`…_210248` (per-tensor) are kept.
+
+### 2026-11-28 · Phase 3b: threshold-free confidence shift, equal-size P3, label-free recalibration
+Command: `python -m src.phase3b --source <phase2 dir> ...` on YOLO26n MinMax-512 (`…_172623`), YOLO26n per-tensor (`…_210248`),
+YOLOv10n MinMax-512 (`…_190724`) → `runs/2026-11-28_phase3b-*` (summary.md each). Sanity: FP32 vs itself is exactly 0 everywhere.
+
+| | 26n NMS | 26n NMS-free | 26n per-tensor NMS / NMS-free | v10n NMS | v10n NMS-free |
+|---|---|---|---|---|---|
+| Δlogit FP32 top-1 (mean) | −0.42 | −2.00 | −0.66 / −2.92 | −0.30 | −1.05 |
+| Δlogit FP32 top-1 (median) | −0.28 | −0.68 | −0.47 / −1.08 | −0.18 | −0.31 |
+| Δlogit FP32 top-2 (mean) | −0.41 | −1.64 | −0.65 / −2.26 | −0.30 | −0.70 |
+| τ FP32 top-10 | 0.35 | 0.49 | 0.33 / 0.43 | 0.52 | 0.56 |
+| τ FP32 top-20 | 0.50 | 0.45 | 0.45 / 0.40 | 0.63 | 0.53 |
+| ΔF1 raw @ FP32 thr. | −0.006 | −0.031 | −0.017 / −0.060 | −0.015 | −0.016 |
+| ΔF1 label-free align (class-agnostic) | −0.006 | −0.015 | −0.016 / −0.031 | −0.015 | −0.017 |
+| ΔF1 label-free align (per class) | −0.015 | −0.023 | −0.019 / −0.038 | −0.018 | −0.018 |
+| ΔF1 own threshold (labels) | −0.006 | −0.015 | −0.017 / −0.033 | −0.012 | −0.016 |
+
+**Reading.**
+1. *Confidence shift, threshold-free:* the NMS-free head's class logits drop 3.5–5× more than the NMS head's, on **both** models
+   (all CIs exclude 0 and do not overlap between heads). Top-2 drops too: the one-to-one head's logits shift down broadly. In score space
+   the top-2 barely moves because suppressed predictions sit deep in the sigmoid's flat region (Phase 3's "top-2 unchanged").
+   Mechanism hypothesis to test: the specialist strategy pushes suppressed logits very negative, which widens the INT8 range of the
+   one-to-one cls branch and coarsens its steps. Check per-tensor activation ranges of o2o vs o2m cls convs.
+2. *P3 with equal set sizes:* no consistent effect. NMS-free τ is *higher* at top-10 on both models and lower at top-20. The Phase 3
+   difference was mostly set size / score distribution. **P3 not supported.**
+3. *Recalibration:* a label-free, class-agnostic monotone map (INT8 → FP32 score, fitted on paired detections of unlabeled images)
+   recovers about half of YOLO26n's NMS-free F1 loss (−0.031 → −0.015; per-tensor −0.060 → −0.031). That matches re-tuning the threshold
+   with labels; the rest is real detection loss. Per-class maps overfit and do worse. A practical takeaway that costs nothing at
+   deployment time. (A 60-image smoke test had suggested no recovery: noise.)
+- Bug caught by the self-check: isotonic `predict` clamped outside the fitted range, which changed scores even for an identity
+  map; now it continues with slope 1. `phase3.load_dump` now also loads detection anchor indices.
