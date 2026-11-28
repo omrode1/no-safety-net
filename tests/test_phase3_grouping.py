@@ -21,5 +21,9 @@ def test_per_tensor_dose_name():
     assert fams == {"int8_minmax_n512_s8_pt_emu"}
 
 
+def test_weight_bits_dose_name():
+    assert family_of("int8_minmax_n512_s8_w4_s1_emu") == "int8_minmax_n512_s8_w4_emu"
+
+
 def test_float_output_ablation_name():
     assert family_of("int8_minmax_n512_s8_fout_s2_emu") == "int8_minmax_n512_s8_fout_emu"
