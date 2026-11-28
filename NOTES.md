@@ -138,3 +138,48 @@ Repro, two-part fix and regression tests are in `upstream/onnxruntime-minmax-max
 Fixing the dropped-data bug exposes a second one: `merge_range` uses builtin `min()`/`max()` and crashes on per-channel
 ranges. It was unreachable before only because bug 1 discarded the batches first. The PR fixes both.
 Not filed: `github.com/microsoft/onnxruntime` returns 404 (web and API) today. Re-check, then file from Om's account.
+
+### 2026-11-28 · Phase 3: P1–P5 metrics, YOLO26n, 500-image subset (INT8 MinMax-512, 3 seeds)
+Command: `python -m src.phase3 --source runs/2026-11-28_phase2-yolo26n-subset500_172623`
+→ `runs/2026-11-28_phase3-phase2-yolo26n-subset500_184632/` (`summary.md` = full tables, `python -m src.report_phase3 <dir>`).
+Per-image values averaged over 3 seeds, paired bootstrap over images (B=1000; calibration B=200). Thresholds: F1-optimal for
+FP32 on split A, evaluated on split B. Emulated INT8 shown; real S8S8 kernels agree within CIs on every row. FP16 = FP32 on everything.
+
+| | NMS head | NMS-free head | verdict (YOLO26n only) |
+|---|---|---|---|
+| ΔAP | −3.48 | −4.03 | |
+| **P1** mean IoU(FP32 box, INT8 box) | 0.944 | 0.948 | **holds**: drift small and similar (NMS-free slightly *less*) |
+| **P2** Δgap after NMS/top-k | −0.026 [−0.029, −0.022] | −0.058 [−0.064, −0.052] | gap shrinks ~2× more ✔ |
+| **P2** Δtop-2 before NMS/top-k | −0.034 | −0.004 | …because **top-1 drops**, not because top-2 rises |
+| **P2** ΔTIDE Dupe (dAP) | −0.72 | −0.70 | **Dupe does NOT rise** ✘ (falls equally) |
+| **P2** Δduplicates/img at FP32 thr. | +0.02 [−0.02, +0.07] | −0.06 [−0.15, +0.01] | no rise ✘ |
+| **P3** Kendall τ, FP32 top-100 | 0.645 | 0.414 | lower ✔, but see control |
+| **P3** τ, FP32 score ≥ 0.05 (control) | 0.646 [0.631, 0.660] | 0.536 [0.510, 0.561] | still lower ✔ (gap halves) |
+| **P3** top-10 Jaccard | 0.611 | 0.485 | lower ✔ |
+| **P4** ΔD-ECE / ΔLaECE₀ | ≈0, CI ∋ 0 | ≈0, CI ∋ 0 | **not supported** (null) |
+| **P5** ΔF1 at FP32 threshold | −0.006 [−0.014, +0.003] | −0.031 [−0.044, −0.019] | **holds** ✔ |
+| **P5** ΔF1 at INT8 re-tuned threshold | −0.006 | −0.015 | re-tuning recovers ~half |
+| **P5** GTs lost at FP32 threshold | 2.9% | 8.1% | 2.8× churn vs 1.16× ΔAP ✔ |
+
+**Reading.** The damage is real and NMS-free-specific, but the mechanism differs from the brief's. INT8 does not let
+suppressed duplicates through. It lowers the confidence of the single primary prediction (top-1 drops, top-2 is unchanged),
+so at a deployment threshold tuned on FP32, objects fall below it and disappear (8% vs 3% of GTs). AP hides most of it.
+Calibration metrics don't register it: ECE/LaECE are computed on the detections that remain above the threshold, which
+stay about as well calibrated as before. The loss is in *which* detections survive, not in how calibrated survivors are.
+
+**Caveats / to do**
+1. P3 control: the NMS-free head has ~12 anchors/img with score ≥ 0.05 vs ~82 for the NMS head (one-to-many clusters), so
+   τ is computed over very different sets. The difference shrinks from 0.23 to 0.11 under the control but does not vanish.
+   A matched-set analysis (same number of top anchors per image) would be cleaner.
+2. P4's null may be specific to "ECE above threshold". A threshold-free score-shift measure (mean Δlogit of the matched
+   top-1) would test the confidence-drop mechanism directly.
+3. **Decision rule (§5) is not met yet**: it needs the same result on YOLOv10 (both heads). YOLOv10 needs a DFL decode.
+4. 500 images, MinMax-512 only (Phase 2 surprise: may be the worst calibrator). Phase 4 sweeps calibrators and sizes.
+
+**Bugs / surprises this phase**
+- *Seed grouping bug* (first Phase 3 run, `runs/2026-11-28_phase3-phase2-yolo26n-subset500_183953/`, kept): the regex that strips
+  the seed (`_s\d+_`) matched the activation tag `_s8_`, so seeds were analysed separately instead of averaged. Per-seed results
+  agreed with the averaged ones. Fixed (anchored on the exec suffix) and covered by `tests/test_phase3_grouping.py`.
+- *`np.load` NpzFile re-reads arrays from disk on every `z[key]`*: loading inside a per-image loop took 68 s/dump vs 0.4 s once fixed.
+- *TIDE* counts every image in the GT file (→ GT restricted to the evaluated images) and caps at 100 dets (→ set to 300, §3.4).
+- *Sanity:* FP32 vs itself gives exactly zero on every Δ and perfect τ/Jaccard/IoU.

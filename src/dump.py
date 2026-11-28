@@ -64,7 +64,8 @@ def load_candidate_anchors(dump_dir: Path) -> dict:
     """{head: {image_id: sorted anchor indices}} from a previous dump (used as the reference)."""
     ref = {h: {} for h in HEADS}
     for f in sorted(dump_dir.glob("shard_*.npz")):
-        z = np.load(f)
+        with np.load(f) as zf:
+            z = {k: zf[k] for k in zf.files}  # NpzFile re-reads from disk on every access; read once
         for h in HEADS:
             off = z[f"{h}_cand_offsets"]
             for i, iid in enumerate(z["image_id"]):
