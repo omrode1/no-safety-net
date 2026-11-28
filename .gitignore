@@ -1,0 +1,13 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+# Large data and model files: never commit these (re-downloadable / re-generatable)
+data/
+weights/
+*.pt
+*.onnx
+*.npz
+*.parquet
+# runs/ keeps small metadata (config, env, metrics.json) in git; big dumps stay local
+runs/**/dumps/
