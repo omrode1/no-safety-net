@@ -6,9 +6,10 @@ backbone and neck features (Detect.forward computes both from the same x). One g
 "same backbone" true by construction, and INT8 calibration of the backbone is then literally
 shared, so any FP32-vs-INT8 difference between heads comes from the heads alone.
 
-Outputs (12 for 3 levels), each (1, C, H, W), raw conv outputs with no sigmoid and no decode:
-  o2m_box_p{3,4,5} (C=4),  o2m_cls_p{3,4,5} (C=80)   one-to-many head (used with NMS)
-  o2o_box_p{3,4,5} (C=4),  o2o_cls_p{3,4,5} (C=80)   one-to-one head (NMS-free)
+Outputs (12 for 3 levels), each (1, C, H, W), raw conv outputs with no sigmoid, no DFL and no decode:
+  o2m_box_p{3,4,5} (C=4*reg_max),  o2m_cls_p{3,4,5} (C=80)   one-to-many head (used with NMS)
+  o2o_box_p{3,4,5} (C=4*reg_max),  o2o_cls_p{3,4,5} (C=80)   one-to-one head (NMS-free)
+  reg_max = 1 for YOLO26 (direct ltrb), 16 for YOLOv10 (DFL bin logits).
 Never call Ultralytics fuse() on these models: on end2end models it deletes one of the heads.
 """
 from __future__ import annotations
@@ -27,8 +28,7 @@ class RawHeads(nn.Module):
         self.detect = self.layers[-1]
         if getattr(self.detect, "one2one_cv2", None) is None or self.detect.cv2 is None:
             raise ValueError("model must have both one-to-many and one-to-one heads (was fuse() called?)")
-        if self.detect.reg_max != 1:
-            raise NotImplementedError("decode.py assumes reg_max == 1 (no DFL); YOLOv10 needs a DFL decode")
+        # reg_max > 1 (YOLOv10, DFL) is fine: box outputs are the raw 4*reg_max bin logits, decoded by decode.dfl.
 
     def features(self, x):
         """Run every layer except Detect, following Ultralytics' _predict_once routing."""

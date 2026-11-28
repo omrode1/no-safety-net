@@ -21,6 +21,33 @@ def test_decode_box_hand_value():
     np.testing.assert_allclose(box, [[12, 12, 44, 60]])
 
 
+def test_dfl_identity_for_reg_max_1():
+    x = np.array([[1.0, 2, 3, 4]])
+    np.testing.assert_array_equal(D.dfl(x, 1), x)
+
+
+def test_dfl_hand_values():
+    # reg_max 4. Side 0: all mass on bin 3 -> 3. Side 1: uniform -> (0+1+2+3)/4 = 1.5.
+    # Side 2: equal logits on bins 1 and 2, -inf-ish elsewhere -> 1.5. Side 3: all on bin 0 -> 0.
+    big = 50.0
+    side0 = [0, 0, 0, big]
+    side1 = [0, 0, 0, 0]
+    side2 = [-big, 0, 0, -big]
+    side3 = [big, 0, 0, 0]
+    out = D.dfl(np.array([side0 + side1 + side2 + side3]), 4)
+    np.testing.assert_allclose(out, [[3, 1.5, 1.5, 0]], atol=1e-9)
+
+
+def test_dfl_layout_is_side_major():
+    # Channel = side * reg_max + bin. Put all of side 2's mass on bin 5 of 16.
+    raw = np.full((1, 64), -50.0)
+    for s in range(4):
+        raw[0, s * 16] = 50.0  # every side defaults to bin 0
+    raw[0, 2 * 16] = -50.0
+    raw[0, 2 * 16 + 5] = 50.0
+    np.testing.assert_allclose(D.dfl(raw, 16), [[0, 0, 5, 0]], atol=1e-9)
+
+
 def test_concat_levels_order():
     p3 = np.arange(2 * 2 * 2).reshape(2, 2, 2)  # C=2, H=W=2
     p4 = np.arange(2 * 1 * 1).reshape(2, 1, 1) + 100
