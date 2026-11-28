@@ -325,3 +325,32 @@ not a property of NMS-free heads in general. On YOLO26n the penalty stays at +4.
 **Open question:** why does the same kind of logit drop cost YOLO26n objects but not YOLOv10n? Hypothesis to test next on existing
 dumps: FP32 score margin of true positives above the operating threshold (YOLO26n TPs closer to the threshold) relative to the size of
 the INT8 logit drop.
+
+### 2026-11-28 · Margin × shift: why P5 is YOLO26n-specific · the margin hypothesis is refuted
+Command: `python -m src.margin_analysis --source <26n MinMax-512> --source <v10n MinMax-512> --source <v10n W6A8>`
+→ `runs/2026-11-28_margin-analysis_231414/` (summary.md; per-TP margins/shifts in margins_shifts.npz, gitignored).
+FP32 TPs kept at the FP32 F1-optimal threshold (split A → B). margin = logit(score) − logit(t); shift = INT8 − FP32 logit, same anchor/class.
+
+| setting | head | median margin | share margin < 0.5 | median shift | predicted loss | observed lost |
+|---|---|---|---|---|---|---|
+| 26n INT8 | NMS | 1.92 | 10.6% | −0.28 | 8.2% | 5.3% |
+| 26n INT8 | NMS-free | 2.25 | 9.5% | −0.66 | 24.0% | 11.1% |
+| v10n INT8 | NMS | 1.77 | 13.4% | −0.17 | 9.6% | 7.3% |
+| v10n INT8 | NMS-free | 2.08 | 10.3% | −0.27 | 18.4% | 9.3% |
+| v10n W6A8 | NMS | 1.77 | 13.4% | −0.43 | 17.5% | 12.8% |
+| v10n W6A8 | NMS-free | 2.08 | 10.3% | −0.51 | 28.0% | 13.0% |
+(observed lost here = share of FP32-detected GTs missed by INT8 on split B, so its denominator differs from Phase 3's "share of all GTs")
+
+Counterfactual swap (NMS-free, predicted loss %): 26n margins × 26n shifts 21.7, × v10n shifts 16.1; v10n margins × 26n shifts 23.2,
+× v10n shifts 16.9. **Rows (margins) barely matter; columns (shifts) do.**
+
+**Reading.**
+1. Margin hypothesis **refuted**: FP32 TP margins are about equal across models (v10n's are slightly thinner).
+2. What differs is how **selective** the shift is between heads. YOLO26n INT8 shifts confident one-to-one predictions much more than
+   one-to-many ones (−0.66 vs −0.28). YOLOv10n's shift is nearly head-neutral (−0.27 vs −0.17). At matched overall damage (W6A8),
+   v10n's NMS head is hit about as hard as its NMS-free head (−0.43 vs −0.51), so both lose ~13% and there is no extra penalty.
+   P5 needs a one-to-one-selective shift, not just more damage.
+3. Same-anchor crossing over-predicts observed loss by about 2×: half of the crossing TPs are rescued by another detection. Rankings
+   across heads and models agree either way.
+Next: why YOLO26n's one-to-one class branch is selectively shifted → activation ranges of the o2o vs o2m cls branches, and
+re-quantize with only the o2o cls branch kept FP32.
