@@ -76,7 +76,8 @@ def load_dump(d: Path) -> dict:
                           "box": z[f"{h}_cand_box"][cs],
                           "det_box": z[f"{h}_dets_box"][ds].astype(np.float64),
                           "det_score": z[f"{h}_dets_score"][ds].astype(np.float64),
-                          "det_cls": z[f"{h}_dets_cls"][ds].astype(np.int64)}
+                          "det_cls": z[f"{h}_dets_cls"][ds].astype(np.int64),
+                          "det_anchor": z[f"{h}_dets_anchor"][ds].astype(np.int64)}
             out[iid] = rec
     return out
 

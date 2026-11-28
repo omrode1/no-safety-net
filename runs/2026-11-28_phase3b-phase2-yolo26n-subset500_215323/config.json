@@ -1,0 +1,19 @@
+{
+  "phase": "3b",
+  "source": "runs\\2026-11-28_phase2-yolo26n-subset500_172623",
+  "bootstrap": 1000,
+  "families": {
+    "int8_minmax_n512_s8_emu": [
+      "int8_minmax_n512_s8_s0_emu",
+      "int8_minmax_n512_s8_s1_emu",
+      "int8_minmax_n512_s8_s2_emu"
+    ]
+  },
+  "min_pairs_per_class": 30,
+  "split": "A = even positions (fit/threshold), B = odd positions (evaluate)",
+  "git": {
+    "commit": "a081ca7fcd4e08123dd62ebb38c9f6c323a2461e",
+    "branch": "feat/phase3b-analysis",
+    "dirty": true
+  }
+}
