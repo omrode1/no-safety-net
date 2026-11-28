@@ -1,0 +1,22 @@
+name: tests
+
+# Runs the metric unit tests on every PR and push to main.
+# Why: score gap, box drift and rank agreement are custom code. A bug there would
+# look like a scientific finding, so every metric ships with known-answer tests.
+# CPU only, light deps (no torch / ultralytics): metrics read NumPy dumps, not models.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-test.txt
+      - run: python -m pytest -q tests
