@@ -437,3 +437,27 @@ FP32 subset AP: 26s 48.9 / 47.7, v10s 47.3 / 46.4 (NMS / NMS-free).
   margin definition 8.2% vs 3.7%), but its F1 loss at the FP32 threshold is now similar for both heads (−0.023 vs −0.020): the NMS head
   also loses F1 at s size. YOLOv10s, like YOLOv10n, shows no meaningful penalty.
 - Label-free alignment has little to recover at s size (F1 penalties are small).
+
+### 2026-11-29 (night) · Part C: full val2017 (5000 images), INT8 MinMax-512, 3 seeds, emu · headline numbers
+Command: `bash scripts/run_fullval.sh <log>` (01:04–04:07, no interruptions) → Phase 2 `runs/2026-11-29_phase2-{yolov10n,yolo26n}-full_*`,
+streamed Phase 3 `runs/2026-11-29_phase3s-phase2-*-full_*`. FP32 references reproduce Phase 0 full-val AP exactly
+(YOLO26n 40.90 / 40.27, YOLOv10n 39.44 / 38.39).
+Pipeline changes validated first: streamed Phase 3 = reference Phase 3 on the subset (462/462 numbers identical); compact AP rows and the
+box-only GT give identical COCO stats (all 12). Memory bug found by measuring RSS per stage (GT cache per-image NpzFile reads: 0.76 GB at
+500 images, ~8 GB projected at 5000 → 7 MB). Correction: earlier notes and comments blamed a "450 MB" annotation file; val is 20 MB (450 MB is train).
+
+| full val | ΔAP NMS / NMS-free | ΔF1 @FP32 thr. NMS / NMS-free | objects lost NMS / NMS-free | box IoU | Δdupes/img NMS-free |
+|---|---|---|---|---|---|
+| YOLO26n | −2.29 / −3.96 | −0.014 [−0.017,−0.011] / −0.040 [−0.044,−0.036] | 3.5% [3.2,3.7] / 8.4% [7.9,8.8] | 0.942 / 0.947 | −0.081 |
+| YOLO26n o2o-cls FP32 | −2.29 / −2.02 | −0.014 / −0.010 [−0.012,−0.007] | 3.5% / 3.4% [3.2,3.6] | 0.942 / 0.947 | −0.013 |
+| YOLOv10n | −1.35 / −1.71 | −0.010 [−0.012,−0.007] / −0.016 [−0.019,−0.013] | 3.4% [3.1,3.6] / 4.8% [4.5,5.0] | 0.959 / 0.963 | −0.022 |
+ΔD-ECE: CIs include 0 for all. Score gap after top-k shrinks more for NMS-free (26n −0.051 vs −0.022; v10n −0.024 vs −0.018);
+top-2 before NMS/top-k is unchanged for NMS-free (−0.003 / −0.001).
+
+**Reading.**
+1. YOLO26n P5 confirmed at full scale: NMS-free loses 2.9× the F1 and 2.4× the objects at an FP32-tuned threshold, while ΔAP is 1.7×.
+2. The fix holds at full scale: with the one-to-one cls branch in FP32, the NMS-free head is *better* than the NMS head on ΔAP, ΔF1 and objects lost.
+3. **Correction for YOLOv10n:** with 5000 images it shows a *small but significant* P5 penalty (+1.4 pp objects, ΔF1 −0.016 vs −0.010,
+   non-overlapping CIs). The subset (500) could not resolve it. Revised: YOLOv10n's penalty is ~⅓ of YOLO26n's (+1.4 vs +4.9 pp), not zero.
+   The matched-damage (W6A8) and margin conclusions stand as *relative* statements (head-selectivity is much weaker on YOLOv10n).
+4. P1 (no extra box damage), "duplicates do not leak", and P4 (survivors stay calibrated) all hold at full scale.
