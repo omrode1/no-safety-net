@@ -354,3 +354,24 @@ Counterfactual swap (NMS-free, predicted loss %): 26n margins × 26n shifts 21.7
    across heads and models agree either way.
 Next: why YOLO26n's one-to-one class branch is selectively shifted → activation ranges of the o2o vs o2m cls branches, and
 re-quantize with only the o2o cls branch kept FP32.
+
+### 2026-11-28 (night) · §8 novelty re-check for the narrower claim · partial prior overlap found
+By a delegated search agent; key sources verified directly with `gh`.
+- **ultralytics/ultralytics PR #25020** (merged 2026-07-09, v8.4.91), "Exclude Sigmoid from TensorRT INT8 quantization": *"YOLO26's
+  one-to-one detection head produces moderate logits in Sigmoid's steep region, where INT8 quantization error compresses confidence scores
+  and degrades F1 calibration."* TensorRT, YOLO26 vs YOLO11; fix = keep Sigmoid out of INT8. **Must be cited.**
+- **ultralytics issue #24668** (closed): YOLO26 INT8 F1 peak moves from conf 0.333 (FP16) to 0.091 while mAP stays healthy; YOLO11 does not.
+  Maintainers: "confidence compression … use a model-specific threshold for the INT8 engine".
+- Synaptics yolov26n_od card: INT8 output saturation → tied duplicates (an output-quantization artifact).
+- Kuzucu et al. 2024 (isotonic, with labels); RoyChowdhury et al. 1904.07305 (label-free threshold transfer by histogram matching, domain
+  shift); Nagel et al. 1906.04721 (data-free bias correction): relatives of the label-free alignment, none for quantized detectors.
+- Semantic Scholar forward citations worked this time: 115 papers cite Sun et al. 2021 and 36 cite Kuzucu et al. 2024. None involves quantization.
+**Verdicts:** (a) one-to-one confidence drop under INT8 on YOLO26: *partial overlap* (practitioner PR/issue states it qualitatively;
+not found: same-checkpoint head-vs-head comparison, 3.5–5× per-object ratio, no box damage, YOLOv10 contrast). (b) hidden operating-point
+loss: *partial overlap* (threshold must be re-tuned for YOLO26 INT8 is known; not found: head-vs-head penalty, dose-response, absent on
+YOLOv10 at matched damage, head-selectivity explanation). (c) label-free INT8→FP32 isotonic alignment: *no overlap found*.
+Consequence: frame (a)/(b) as a controlled measurement and explanation of a known practitioner symptom, never as a discovery. §6 still applies.
+
+**Memory fix (overnight):** `evalcoco` now caches the 80 category ids in a tiny JSON and evaluates subsets against the cached subset GT file
+instead of parsing the full 450 MB annotation JSON in every process. Verified: recomputed AP from saved FP32 dumps equals the recorded
+Phase 2 AP exactly (0.418161 / 0.403486).
