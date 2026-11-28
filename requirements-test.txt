@@ -1,0 +1,4 @@
+# Light deps for CI: the metric code must run without torch, ultralytics or onnxruntime.
+numpy
+scipy
+pytest

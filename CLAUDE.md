@@ -12,4 +12,10 @@ Om is learning while building: explain *why* in commits and NOTES, not just *wha
 - **Small changes can go straight to `main`.** For example: NOTES.md log entries, typo fixes, one-line config tweaks.
 - **No Claude attribution.** No `Co-Authored-By: Claude` trailer and no "Generated with Claude Code" footer in commits or PRs.
 - Never commit data, weights, `.onnx` or prediction dumps (see `.gitignore`). Never rewrite pushed history on `main`.
+- **Tests:** every metric in `src/metrics/` ships with known-answer tests in `tests/` (hand-checkable values).
+  CI (`.github/workflows/tests.yml`) runs them on every PR; don't merge a red PR. Metric code must not import torch.
+- **Prediction issues:** GitHub issues track P1–P5 (label `prediction`). Post evidence on the issue (run dir + figure),
+  and close it only when the prediction is answered either way.
+- **Milestone tags:** tag `main` at each finished phase (`phase0-sanity`, `phase1-export`, …) with `git tag -a` and push it,
+  so any number in the write-up can cite the exact code that produced it.
 - `gh` is at `C:\Program Files\GitHub CLI\gh.exe` (not on the Git Bash PATH).
