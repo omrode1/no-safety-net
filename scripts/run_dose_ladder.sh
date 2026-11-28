@@ -16,14 +16,19 @@ LOG=${1:-dose_ladder.log}
 run_dose() {  # model label extra-args...
   local model=$1 label=$2; shift 2
   echo "=== $(date +%H:%M:%S) $model $label: phase2 $*" | tee -a "$LOG"
-  if $PY -m src.phase2 --weights "$model" --exec emu --no-fp16 "$@" >>"$LOG" 2>&1; then
+  local out
+  out=$(mktemp)
+  if $PY -m src.phase2 --weights "$model" --exec emu --no-fp16 "$@" 2>&1 | tee -a "$LOG" >"$out" && [ "${PIPESTATUS[0]}" -eq 0 ]; then
     local src
-    src=$(ls -d runs/*_phase2-"${model%.pt}"-subset500_* | tail -1)
+    # The run dir this Phase 2 reported, not "the newest dir": a concurrent job once made "newest" point at
+    # another, half-finished run and Phase 3 crashed on it (NOTES 2026-11-28 dose ladder).
+    src=$(grep -a "^run dir:" "$out" | head -1 | sed 's/^run dir: //' | tr -d '[:cntrl:]')
     echo "=== $(date +%H:%M:%S) $model $label: phase3 on $src" | tee -a "$LOG"
     $PY -m src.phase3 --source "$src" >>"$LOG" 2>&1 || echo "!!! phase3 failed for $model $label" | tee -a "$LOG"
   else
     echo "!!! phase2 stopped for $model $label (guardrail or error), see log" | tee -a "$LOG"
   fi
+  rm -f "$out"
 }
 
 for model in yolov10n.pt yolo26n.pt; do

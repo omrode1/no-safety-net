@@ -56,7 +56,12 @@ def collect() -> list[dict]:
             r["f1_penalty"] = r["df1_o2o"]["est"] - r["df1_o2m"]["est"]
             r["lost_penalty"] = r["lost_o2o"]["est"] - r["lost_o2m"]["est"]
             rows.append(r)
-    return sorted(rows, key=lambda r: (r["model"], -r["x_damage"]))
+    # One row per (model, setting). Identical settings can exist twice (the interrupted ladder reran some);
+    # INT8 PTQ here is deterministic, so duplicates agree; keep the latest Phase 3 run.
+    dedup = {}
+    for r in sorted(rows, key=lambda r: r["phase3_run"]):
+        dedup[(r["model"], r["family"])] = r
+    return sorted(dedup.values(), key=lambda r: (r["model"], -r["x_damage"]))
 
 
 def table(rows) -> str:
