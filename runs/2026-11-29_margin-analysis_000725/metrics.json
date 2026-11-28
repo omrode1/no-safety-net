@@ -1,0 +1,508 @@
+{
+  "results": [
+    {
+      "label": "yolo26n MinMax-512",
+      "source": "2026-11-28_phase2-yolo26n-subset500_172623",
+      "configs": [
+        "int8_minmax_n512_s8_s0_emu",
+        "int8_minmax_n512_s8_s1_emu",
+        "int8_minmax_n512_s8_s2_emu"
+      ],
+      "o2m": {
+        "threshold": 0.23,
+        "n_tp": 983,
+        "tp_missing_anchor": 0,
+        "margin_median": 1.9169473851084478,
+        "shift_median": -0.2762909486680083,
+        "shift_mean": {
+          "est": -0.3819397003469773,
+          "lo": -0.43653161435560495,
+          "hi": -0.3337643396904639
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.10579857578840285,
+          "lo": 0.08495130423994293,
+          "hi": 0.1279622075819602
+        },
+        "frac_margin_lt_1": {
+          "est": 0.2299084435401831,
+          "lo": 0.19839638791753547,
+          "hi": 0.26088361137522686
+        },
+        "predicted_loss": {
+          "est": 0.08172261783655475,
+          "lo": 0.06761296044661215,
+          "hi": 0.09858719418207496
+        },
+        "predicted_loss_independent": 0.09526549510550157,
+        "observed_lost_gt_frac": 0.05334516393838428
+      },
+      "o2o": {
+        "threshold": 0.19,
+        "n_tp": 992,
+        "tp_missing_anchor": 0,
+        "margin_median": 2.245702604321422,
+        "shift_median": -0.6614687682603443,
+        "shift_mean": {
+          "est": -2.2171559321255137,
+          "lo": -2.609531300823078,
+          "hi": -1.8659379233754334
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.09475806451612903,
+          "lo": 0.07590384038403841,
+          "hi": 0.1134788087713413
+        },
+        "frac_margin_lt_1": {
+          "est": 0.19858870967741934,
+          "lo": 0.17154800850721064,
+          "hi": 0.2244513558932695
+        },
+        "predicted_loss": {
+          "est": 0.24025537634408603,
+          "lo": 0.21342505234385326,
+          "hi": 0.2681985034882659
+        },
+        "predicted_loss_independent": 0.2169442231399584,
+        "observed_lost_gt_frac": 0.11056540349789296
+      }
+    },
+    {
+      "label": "yolo26n MinMax-512 keep-FP32 o2ocls",
+      "source": "2026-11-28_phase2-yolo26n-subset500_232530",
+      "configs": [
+        "int8_minmax_n512_s8_kfo2ocls_s0_emu",
+        "int8_minmax_n512_s8_kfo2ocls_s1_emu",
+        "int8_minmax_n512_s8_kfo2ocls_s2_emu"
+      ],
+      "o2m": {
+        "threshold": 0.23,
+        "n_tp": 983,
+        "tp_missing_anchor": 0,
+        "margin_median": 1.9169473851084478,
+        "shift_median": -0.2762909486680083,
+        "shift_mean": {
+          "est": -0.3819397003469773,
+          "lo": -0.43653161435560495,
+          "hi": -0.3337643396904639
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.10579857578840285,
+          "lo": 0.08495130423994293,
+          "hi": 0.1279622075819602
+        },
+        "frac_margin_lt_1": {
+          "est": 0.2299084435401831,
+          "lo": 0.19839638791753547,
+          "hi": 0.26088361137522686
+        },
+        "predicted_loss": {
+          "est": 0.08172261783655475,
+          "lo": 0.06761296044661215,
+          "hi": 0.09858719418207496
+        },
+        "predicted_loss_independent": 0.09526549510550157,
+        "observed_lost_gt_frac": 0.05334516393838428
+      },
+      "o2o": {
+        "threshold": 0.19,
+        "n_tp": 992,
+        "tp_missing_anchor": 0,
+        "margin_median": 2.245702604321422,
+        "shift_median": -0.1310298312904412,
+        "shift_mean": {
+          "est": -1.8515398459410564,
+          "lo": -2.2399887459147116,
+          "hi": -1.50717428458893
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.09475806451612903,
+          "lo": 0.07590384038403841,
+          "hi": 0.1134788087713413
+        },
+        "frac_margin_lt_1": {
+          "est": 0.19858870967741934,
+          "lo": 0.17154800850721064,
+          "hi": 0.2244513558932695
+        },
+        "predicted_loss": {
+          "est": 0.1532258064516129,
+          "lo": 0.13541560374149658,
+          "hi": 0.173348380794226
+        },
+        "predicted_loss_independent": 0.1345359651404787,
+        "observed_lost_gt_frac": 0.054426266029641554
+      }
+    },
+    {
+      "label": "yolo26n MinMax-512 keep-FP32 o2mcls",
+      "source": "2026-11-28_phase2-yolo26n-subset500_233712",
+      "configs": [
+        "int8_minmax_n512_s8_kfo2mcls_s0_emu",
+        "int8_minmax_n512_s8_kfo2mcls_s1_emu",
+        "int8_minmax_n512_s8_kfo2mcls_s2_emu"
+      ],
+      "o2m": {
+        "threshold": 0.23,
+        "n_tp": 983,
+        "tp_missing_anchor": 0,
+        "margin_median": 1.9169473851084478,
+        "shift_median": -0.09897997554669846,
+        "shift_mean": {
+          "est": -0.19837930525980338,
+          "lo": -0.23760865989559002,
+          "hi": -0.16360124087203307
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.10579857578840285,
+          "lo": 0.08495130423994293,
+          "hi": 0.1279622075819602
+        },
+        "frac_margin_lt_1": {
+          "est": 0.2299084435401831,
+          "lo": 0.19839638791753547,
+          "hi": 0.26088361137522686
+        },
+        "predicted_loss": {
+          "est": 0.06951508986096983,
+          "lo": 0.0559811579834997,
+          "hi": 0.08553346424480443
+        },
+        "predicted_loss_independent": 0.05148459725817017,
+        "observed_lost_gt_frac": 0.05346825961232741
+      },
+      "o2o": {
+        "threshold": 0.19,
+        "n_tp": 992,
+        "tp_missing_anchor": 0,
+        "margin_median": 2.245702604321422,
+        "shift_median": -0.6614687682603443,
+        "shift_mean": {
+          "est": -2.2171559321255137,
+          "lo": -2.609531300823078,
+          "hi": -1.8659379233754334
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.09475806451612903,
+          "lo": 0.07590384038403841,
+          "hi": 0.1134788087713413
+        },
+        "frac_margin_lt_1": {
+          "est": 0.19858870967741934,
+          "lo": 0.17154800850721064,
+          "hi": 0.2244513558932695
+        },
+        "predicted_loss": {
+          "est": 0.24025537634408603,
+          "lo": 0.21342505234385326,
+          "hi": 0.2681985034882659
+        },
+        "predicted_loss_independent": 0.2169442231399584,
+        "observed_lost_gt_frac": 0.11056540349789296
+      }
+    },
+    {
+      "label": "yolov10n MinMax-512",
+      "source": "2026-11-28_phase2-yolov10n-subset500_190724",
+      "configs": [
+        "int8_minmax_n512_s8_s0_emu",
+        "int8_minmax_n512_s8_s1_emu",
+        "int8_minmax_n512_s8_s2_emu"
+      ],
+      "o2m": {
+        "threshold": 0.28,
+        "n_tp": 910,
+        "tp_missing_anchor": 0,
+        "margin_median": 1.772615234838184,
+        "shift_median": -0.16503728435112153,
+        "shift_mean": {
+          "est": -0.26575655753287564,
+          "lo": -0.30503930416883657,
+          "hi": -0.23267585087292955
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.13406593406593406,
+          "lo": 0.11082036765559489,
+          "hi": 0.1530942052598825
+        },
+        "frac_margin_lt_1": {
+          "est": 0.2703296703296703,
+          "lo": 0.23435210981548774,
+          "hi": 0.30136696088942416
+        },
+        "predicted_loss": {
+          "est": 0.09597069597069598,
+          "lo": 0.07724799970434429,
+          "hi": 0.11382755150367037
+        },
+        "predicted_loss_independent": 0.08074950690335306,
+        "observed_lost_gt_frac": 0.07301909500998997
+      },
+      "o2o": {
+        "threshold": 0.2,
+        "n_tp": 925,
+        "tp_missing_anchor": 0,
+        "margin_median": 2.081951083467976,
+        "shift_median": -0.27027131671572313,
+        "shift_mean": {
+          "est": -1.4584063685217274,
+          "lo": -1.74932607883609,
+          "hi": -1.2021415866938767
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.10270270270270271,
+          "lo": 0.07977528089887641,
+          "hi": 0.12590136195560964
+        },
+        "frac_margin_lt_1": {
+          "est": 0.23243243243243245,
+          "lo": 0.20199591266114575,
+          "hi": 0.26015512259106277
+        },
+        "predicted_loss": {
+          "est": 0.18414414414414412,
+          "lo": 0.16020967741935482,
+          "hi": 0.20852431714250405
+        },
+        "predicted_loss_independent": 0.16868371073776478,
+        "observed_lost_gt_frac": 0.09319003099133571
+      }
+    },
+    {
+      "label": "yolov10n MinMax-512 keep-FP32 o2ocls",
+      "source": "2026-11-28_phase2-yolov10n-subset500_234633",
+      "configs": [
+        "int8_minmax_n512_s8_kfo2ocls_s0_emu",
+        "int8_minmax_n512_s8_kfo2ocls_s1_emu",
+        "int8_minmax_n512_s8_kfo2ocls_s2_emu"
+      ],
+      "o2m": {
+        "threshold": 0.28,
+        "n_tp": 910,
+        "tp_missing_anchor": 0,
+        "margin_median": 1.772615234838184,
+        "shift_median": -0.16503728435112153,
+        "shift_mean": {
+          "est": -0.26575655753287564,
+          "lo": -0.30503930416883657,
+          "hi": -0.23267585087292955
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.13406593406593406,
+          "lo": 0.11082036765559489,
+          "hi": 0.1530942052598825
+        },
+        "frac_margin_lt_1": {
+          "est": 0.2703296703296703,
+          "lo": 0.23435210981548774,
+          "hi": 0.30136696088942416
+        },
+        "predicted_loss": {
+          "est": 0.09597069597069598,
+          "lo": 0.07724799970434429,
+          "hi": 0.11382755150367037
+        },
+        "predicted_loss_independent": 0.08074950690335306,
+        "observed_lost_gt_frac": 0.07301909500998997
+      },
+      "o2o": {
+        "threshold": 0.2,
+        "n_tp": 925,
+        "tp_missing_anchor": 0,
+        "margin_median": 2.081951083467976,
+        "shift_median": -0.13945003570785675,
+        "shift_mean": {
+          "est": -1.3882253917603733,
+          "lo": -1.6799170379508024,
+          "hi": -1.1222373343785559
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.10270270270270271,
+          "lo": 0.07977528089887641,
+          "hi": 0.12590136195560964
+        },
+        "frac_margin_lt_1": {
+          "est": 0.23243243243243245,
+          "lo": 0.20199591266114575,
+          "hi": 0.26015512259106277
+        },
+        "predicted_loss": {
+          "est": 0.1715315315315315,
+          "lo": 0.14903609571782186,
+          "hi": 0.19651580867282958
+        },
+        "predicted_loss_independent": 0.14942137813489165,
+        "observed_lost_gt_frac": 0.08339774035815609
+      }
+    },
+    {
+      "label": "yolov10n MinMax-512 keep-FP32 o2mcls",
+      "source": "2026-11-28_phase2-yolov10n-subset500_235632",
+      "configs": [
+        "int8_minmax_n512_s8_kfo2mcls_s0_emu",
+        "int8_minmax_n512_s8_kfo2mcls_s1_emu",
+        "int8_minmax_n512_s8_kfo2mcls_s2_emu"
+      ],
+      "o2m": {
+        "threshold": 0.28,
+        "n_tp": 910,
+        "tp_missing_anchor": 0,
+        "margin_median": 1.772615234838184,
+        "shift_median": -0.11210778502796204,
+        "shift_mean": {
+          "est": -0.22124195751727205,
+          "lo": -0.25831010214884115,
+          "hi": -0.18965893269090134
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.13406593406593406,
+          "lo": 0.11082036765559489,
+          "hi": 0.1530942052598825
+        },
+        "frac_margin_lt_1": {
+          "est": 0.2703296703296703,
+          "lo": 0.23435210981548774,
+          "hi": 0.30136696088942416
+        },
+        "predicted_loss": {
+          "est": 0.08608058608058608,
+          "lo": 0.06673274257500261,
+          "hi": 0.1035665022017083
+        },
+        "predicted_loss_independent": 0.06745481624602505,
+        "observed_lost_gt_frac": 0.06953047651470924
+      },
+      "o2o": {
+        "threshold": 0.2,
+        "n_tp": 925,
+        "tp_missing_anchor": 0,
+        "margin_median": 2.081951083467976,
+        "shift_median": -0.27027131671572313,
+        "shift_mean": {
+          "est": -1.4584063685217274,
+          "lo": -1.74932607883609,
+          "hi": -1.2021415866938767
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.10270270270270271,
+          "lo": 0.07977528089887641,
+          "hi": 0.12590136195560964
+        },
+        "frac_margin_lt_1": {
+          "est": 0.23243243243243245,
+          "lo": 0.20199591266114575,
+          "hi": 0.26015512259106277
+        },
+        "predicted_loss": {
+          "est": 0.18414414414414412,
+          "lo": 0.16020967741935482,
+          "hi": 0.20852431714250405
+        },
+        "predicted_loss_independent": 0.16868371073776478,
+        "observed_lost_gt_frac": 0.09319003099133571
+      }
+    }
+  ],
+  "swaps": {
+    "o2m": {
+      "yolo26n MinMax-512": {
+        "yolo26n MinMax-512": 0.09526549510550156,
+        "yolo26n MinMax-512 keep-FP32 o2ocls": 0.09526549510550156,
+        "yolo26n MinMax-512 keep-FP32 o2mcls": 0.05148459725817017,
+        "yolov10n MinMax-512": 0.06669014268200434,
+        "yolov10n MinMax-512 keep-FP32 o2ocls": 0.06669014268200434,
+        "yolov10n MinMax-512 keep-FP32 o2mcls": 0.055587105332781835
+      },
+      "yolo26n MinMax-512 keep-FP32 o2ocls": {
+        "yolo26n MinMax-512": 0.09526549510550156,
+        "yolo26n MinMax-512 keep-FP32 o2ocls": 0.09526549510550156,
+        "yolo26n MinMax-512 keep-FP32 o2mcls": 0.05148459725817017,
+        "yolov10n MinMax-512": 0.06669014268200434,
+        "yolov10n MinMax-512 keep-FP32 o2ocls": 0.06669014268200434,
+        "yolov10n MinMax-512 keep-FP32 o2mcls": 0.055587105332781835
+      },
+      "yolo26n MinMax-512 keep-FP32 o2mcls": {
+        "yolo26n MinMax-512": 0.09526549510550156,
+        "yolo26n MinMax-512 keep-FP32 o2ocls": 0.09526549510550156,
+        "yolo26n MinMax-512 keep-FP32 o2mcls": 0.05148459725817017,
+        "yolov10n MinMax-512": 0.06669014268200434,
+        "yolov10n MinMax-512 keep-FP32 o2ocls": 0.06669014268200434,
+        "yolov10n MinMax-512 keep-FP32 o2mcls": 0.055587105332781835
+      },
+      "yolov10n MinMax-512": {
+        "yolo26n MinMax-512": 0.11326283076028752,
+        "yolo26n MinMax-512 keep-FP32 o2ocls": 0.11326283076028752,
+        "yolo26n MinMax-512 keep-FP32 o2mcls": 0.06282777920621258,
+        "yolov10n MinMax-512": 0.08074950690335306,
+        "yolov10n MinMax-512 keep-FP32 o2ocls": 0.08074950690335306,
+        "yolov10n MinMax-512 keep-FP32 o2mcls": 0.06745481624602503
+      },
+      "yolov10n MinMax-512 keep-FP32 o2ocls": {
+        "yolo26n MinMax-512": 0.11326283076028752,
+        "yolo26n MinMax-512 keep-FP32 o2ocls": 0.11326283076028752,
+        "yolo26n MinMax-512 keep-FP32 o2mcls": 0.06282777920621258,
+        "yolov10n MinMax-512": 0.08074950690335306,
+        "yolov10n MinMax-512 keep-FP32 o2ocls": 0.08074950690335306,
+        "yolov10n MinMax-512 keep-FP32 o2mcls": 0.06745481624602503
+      },
+      "yolov10n MinMax-512 keep-FP32 o2mcls": {
+        "yolo26n MinMax-512": 0.11326283076028752,
+        "yolo26n MinMax-512 keep-FP32 o2ocls": 0.11326283076028752,
+        "yolo26n MinMax-512 keep-FP32 o2mcls": 0.06282777920621258,
+        "yolov10n MinMax-512": 0.08074950690335306,
+        "yolov10n MinMax-512 keep-FP32 o2ocls": 0.08074950690335306,
+        "yolov10n MinMax-512 keep-FP32 o2mcls": 0.06745481624602503
+      }
+    },
+    "o2o": {
+      "yolo26n MinMax-512": {
+        "yolo26n MinMax-512": 0.21694422313995837,
+        "yolo26n MinMax-512 keep-FP32 o2ocls": 0.13453596514047866,
+        "yolo26n MinMax-512 keep-FP32 o2mcls": 0.21694422313995837,
+        "yolov10n MinMax-512": 0.16056415286253997,
+        "yolov10n MinMax-512 keep-FP32 o2ocls": 0.14327303109561174,
+        "yolov10n MinMax-512 keep-FP32 o2mcls": 0.16056415286253997
+      },
+      "yolo26n MinMax-512 keep-FP32 o2ocls": {
+        "yolo26n MinMax-512": 0.21694422313995837,
+        "yolo26n MinMax-512 keep-FP32 o2ocls": 0.13453596514047866,
+        "yolo26n MinMax-512 keep-FP32 o2mcls": 0.21694422313995837,
+        "yolov10n MinMax-512": 0.16056415286253997,
+        "yolov10n MinMax-512 keep-FP32 o2ocls": 0.14327303109561174,
+        "yolov10n MinMax-512 keep-FP32 o2mcls": 0.16056415286253997
+      },
+      "yolo26n MinMax-512 keep-FP32 o2mcls": {
+        "yolo26n MinMax-512": 0.21694422313995837,
+        "yolo26n MinMax-512 keep-FP32 o2ocls": 0.13453596514047866,
+        "yolo26n MinMax-512 keep-FP32 o2mcls": 0.21694422313995837,
+        "yolov10n MinMax-512": 0.16056415286253997,
+        "yolov10n MinMax-512 keep-FP32 o2ocls": 0.14327303109561174,
+        "yolov10n MinMax-512 keep-FP32 o2mcls": 0.16056415286253997
+      },
+      "yolov10n MinMax-512": {
+        "yolo26n MinMax-512": 0.2323485178727114,
+        "yolo26n MinMax-512 keep-FP32 o2ocls": 0.1402582824760244,
+        "yolo26n MinMax-512 keep-FP32 o2mcls": 0.2323485178727114,
+        "yolov10n MinMax-512": 0.16868371073776478,
+        "yolov10n MinMax-512 keep-FP32 o2ocls": 0.14942137813489165,
+        "yolov10n MinMax-512 keep-FP32 o2mcls": 0.16868371073776478
+      },
+      "yolov10n MinMax-512 keep-FP32 o2ocls": {
+        "yolo26n MinMax-512": 0.2323485178727114,
+        "yolo26n MinMax-512 keep-FP32 o2ocls": 0.1402582824760244,
+        "yolo26n MinMax-512 keep-FP32 o2mcls": 0.2323485178727114,
+        "yolov10n MinMax-512": 0.16868371073776478,
+        "yolov10n MinMax-512 keep-FP32 o2ocls": 0.14942137813489165,
+        "yolov10n MinMax-512 keep-FP32 o2mcls": 0.16868371073776478
+      },
+      "yolov10n MinMax-512 keep-FP32 o2mcls": {
+        "yolo26n MinMax-512": 0.2323485178727114,
+        "yolo26n MinMax-512 keep-FP32 o2ocls": 0.1402582824760244,
+        "yolo26n MinMax-512 keep-FP32 o2mcls": 0.2323485178727114,
+        "yolov10n MinMax-512": 0.16868371073776478,
+        "yolov10n MinMax-512 keep-FP32 o2ocls": 0.14942137813489165,
+        "yolov10n MinMax-512 keep-FP32 o2mcls": 0.16868371073776478
+      }
+    }
+  }
+}

@@ -375,3 +375,28 @@ Consequence: frame (a)/(b) as a controlled measurement and explanation of a know
 **Memory fix (overnight):** `evalcoco` now caches the 80 category ids in a tiny JSON and evaluates subsets against the cached subset GT file
 instead of parsing the full 450 MB annotation JSON in every process. Verified: recomputed AP from saved FP32 dumps equals the recorded
 Phase 2 AP exactly (0.418161 / 0.403486).
+
+### 2026-11-29 (night) · Class-branch experiment: the P5 penalty comes from quantizing the one-to-one class branch
+Commands: `python -m src.branch_ranges <int8 models>` → `runs/2026-11-29_branch-ranges_*/`; `bash scripts/run_clsbranch.sh <log>`
+(phase2 `--keep-float '^/one2one_cv3[.]' --kf-tag o2ocls` and control `'^/cv3[.]' o2mcls`, MinMax-512, 3 seeds, emu, both nano
+models) → Phase 3, 3b, margin analysis (`runs/2026-11-29_margin-analysis_000726/`), dose.
+1. **INT8 steps** (from QDQ scales): the one-to-one cls branch is the coarsest branch in both models. P4 logit output step
+   YOLO26n 0.78 (range ~200) vs one-to-many 0.30; YOLOv10n 0.43 vs 0.19.
+2. **Mixed precision (15 of 126 convs in FP32 for YOLO26n):**
+
+| YOLO26n | ΔAP NMS / NMS-free | ΔF1 @FP32 thr. NMS / NMS-free | lost NMS / NMS-free (Phase 3) | median shift of confident TPs (NMS-free) | lost (margin def.) |
+|---|---|---|---|---|---|
+| plain INT8 | −3.48 / −4.03 | −0.006 / −0.031 | 2.9% / 8.1% | −0.66 | 11.1% |
+| **o2o cls in FP32** | −3.48 / **−2.51** | −0.006 / **−0.006** | 2.9% / **3.4%** | **−0.13** | **5.4%** (NMS 5.3%) |
+| o2m cls in FP32 (control) | −3.08 / −4.03 | −0.007 / −0.031 | 3.1% / 8.1% | −0.66 | 11.1% |
+
+   YOLOv10n: no penalty before or after; o2o-cls-FP32 lifts NMS-free ΔAP −1.82 → −1.39; confident-TP shift −0.27 → −0.14.
+**Reading.** The YOLO26n operating-point penalty is caused by quantizing the **one-to-one class branch itself**. Keeping only that
+branch in FP32 removes it completely (NMS-free = NMS head) and recovers 1.5 AP; the control does nothing for the NMS-free head. The
+per-GT mean Δlogit stays large (−1.69) because it is dominated by low-confidence objects; for confident TPs the selective shift is gone.
+This is a cheap, deployable fix (≈12% of convs in FP32), stronger than label-free alignment (which recovered half).
+Relation to prior work: Ultralytics PR #25020 keeps *Sigmoid* out of TensorRT INT8 for YOLO26. Here Sigmoid is never quantized
+(post-processing is in float Python, §3.1), yet the penalty remains until the branch's *convolutions* are kept in FP32. The cause is
+upstream of the Sigmoid.
+**Incident:** the run was stopped for low memory at 00:04 during the last Phase 3; that Phase 3 finished as an orphan, and the
+remaining steps (Phase 3b, margin, dose) were resumed. All runs complete; nothing overwritten.

@@ -1,0 +1,29 @@
+{
+  "phase": 4,
+  "analysis": "dose-response of P5",
+  "sources": [
+    "2026-11-28_phase3-phase2-yolo26n-subset500_184632",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_203958",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_210141",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_211439",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_212320",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_224455",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_225650",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_233456",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_234424",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_193045",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_200946",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_201756",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_202419",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_203317",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_221736",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_223143",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_235425",
+    "2026-11-29_phase3-phase2-yolov10n-subset500_000425"
+  ],
+  "git": {
+    "commit": "718b7beca20de4f8754e3b1d68d0d406c97dc2e6",
+    "branch": "feat/cls-branch",
+    "dirty": true
+  }
+}

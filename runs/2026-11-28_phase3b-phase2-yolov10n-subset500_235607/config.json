@@ -1,0 +1,19 @@
+{
+  "phase": "3b",
+  "source": "runs\\2026-11-28_phase2-yolov10n-subset500_234633",
+  "bootstrap": 1000,
+  "families": {
+    "int8_minmax_n512_s8_kfo2ocls_emu": [
+      "int8_minmax_n512_s8_kfo2ocls_s0_emu",
+      "int8_minmax_n512_s8_kfo2ocls_s1_emu",
+      "int8_minmax_n512_s8_kfo2ocls_s2_emu"
+    ]
+  },
+  "min_pairs_per_class": 30,
+  "split": "A = even positions (fit/threshold), B = odd positions (evaluate)",
+  "git": {
+    "commit": "718b7beca20de4f8754e3b1d68d0d406c97dc2e6",
+    "branch": "feat/cls-branch",
+    "dirty": true
+  }
+}
