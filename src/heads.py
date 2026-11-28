@@ -23,7 +23,9 @@ def raw_to_heads(outs) -> dict:
         box = [o[f"{h}_box_{lv}"] for lv in LEVELS]
         cls = [o[f"{h}_cls_{lv}"] for lv in LEVELS]
         pts, strd = D.make_anchors([b.shape[1:] for b in box])
-        res[h] = (D.decode_boxes(D.concat_levels(box), pts, strd), D.concat_levels(cls))
+        raw_box = D.concat_levels(box)  # (A, 4*reg_max): YOLO26 reg_max=1, YOLOv10 reg_max=16 (DFL)
+        dist = D.dfl(raw_box, raw_box.shape[1] // 4)
+        res[h] = (D.decode_boxes(dist, pts, strd), D.concat_levels(cls))
     return res
 
 

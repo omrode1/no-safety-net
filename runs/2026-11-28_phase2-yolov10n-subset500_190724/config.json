@@ -1,0 +1,31 @@
+{
+  "phase": 2,
+  "weights": "yolov10n.pt",
+  "split": "subset500",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "exec": [
+    "emu",
+    "real"
+  ],
+  "method": "minmax",
+  "n_calib": 512,
+  "act": "s8",
+  "out_float": false,
+  "no_fp16": false,
+  "k": 300,
+  "imgsz": 640,
+  "letterbox": "square",
+  "conf": 0.001,
+  "iou_nms": 0.7,
+  "max_det": 300,
+  "reference": "fp32",
+  "git": {
+    "commit": "0d637c2dfdb4cea89a5f9c6e9a6dc3c72fb45823",
+    "branch": "feat/yolov10-dfl",
+    "dirty": true
+  }
+}

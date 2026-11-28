@@ -35,8 +35,24 @@ def concat_levels(per_level: list[np.ndarray]) -> np.ndarray:
     return np.concatenate([p.reshape(p.shape[0], -1) for p in per_level], axis=1).T
 
 
+def dfl(raw: np.ndarray, reg_max: int) -> np.ndarray:
+    """Distribution Focal Loss decode (YOLOv8/v10/11): (A, 4*reg_max) bin logits -> (A, 4) expected distances.
+
+    Channel layout matches Ultralytics' DFL module (x.view(b, 4, reg_max, a)): side-major, i.e. channel
+    side*reg_max + bin. Each side: softmax over bins, then sum(p_i * i). Runs in float here, never in the
+    graph, so INT8 only touches the bin logits (§3.1). reg_max == 1 means no DFL (YOLO26): identity.
+    """
+    if reg_max == 1:
+        return raw
+    x = raw.reshape(len(raw), 4, reg_max)
+    x = x - x.max(-1, keepdims=True)  # numerically stable softmax
+    p = np.exp(x)
+    p /= p.sum(-1, keepdims=True)
+    return p @ np.arange(reg_max, dtype=p.dtype)
+
+
 def decode_boxes(dist: np.ndarray, points: np.ndarray, stride: np.ndarray) -> np.ndarray:
-    """ltrb distances (A, 4), grid units -> xyxy pixels (A, 4). reg_max == 1 (YOLO26: no DFL)."""
+    """ltrb distances (A, 4), grid units -> xyxy pixels (A, 4). Apply dfl() first when reg_max > 1."""
     x1y1 = points - dist[:, :2]
     x2y2 = points + dist[:, 2:]
     return np.concatenate([x1y1, x2y2], axis=1) * stride[:, None]

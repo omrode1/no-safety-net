@@ -183,3 +183,46 @@ stay about as well calibrated as before. The loss is in *which* detections survi
 - *`np.load` NpzFile re-reads arrays from disk on every `z[key]`*: loading inside a per-image loop took 68 s/dump vs 0.4 s once fixed.
 - *TIDE* counts every image in the GT file (→ GT restricted to the evaluated images) and caps at 100 dets (→ set to 300, §3.4).
 - *Sanity:* FP32 vs itself gives exactly zero on every Δ and perfect τ/Jaccard/IoU.
+
+### 2026-11-28 · YOLOv10n replication (Phases 0, 2, 3) · decision rule
+**Phase 0** (`runs/2026-11-28_phase0-sanity_185531/`): new DFL decode (`decode.dfl`, reg_max 16, float Python) matches
+Ultralytics to ≤ 2e-4 px / 7e-8 score, both heads; ONNX vs PyTorch raw ≤ 4.5e-4 (passes even the strict 1e-3). Full val2017 FP32:
+NMS head 39.4, NMS-free 38.4 (published 38.5).
+**Phase 2** (`runs/2026-11-28_phase2-yolov10n-subset500_190724/`), ΔAP per seed s0/s1/s2, emu: NMS −0.91/−2.00/−1.59,
+NMS-free −1.62/−2.35/−1.50; FP16 ≈ 0. YOLOv10n loses far less AP than YOLO26n (−1.5/−1.8 vs −3.5/−4.0), and seed spread is
+as large as the head difference.
+**Phase 3** (`runs/2026-11-28_phase3-phase2-yolov10n-subset500_193045/`). The first attempt
+(`…_192318/`, kept) was killed for low memory after FP16 (it parsed the full 450 MB annotation JSON). Fix: read the 500-image GT
+file and keep dumps in float32, upcasting per image (same maths).
+
+| emu, mean of 3 seeds | YOLO26n NMS | YOLO26n NMS-free | YOLOv10n NMS | YOLOv10n NMS-free |
+|---|---|---|---|---|
+| ΔAP | −3.48 | −4.03 | −1.50 | −1.82 |
+| P1 IoU(FP32, INT8 box) | 0.944 | 0.948 | 0.960 | 0.962 |
+| P2 Δgap before NMS/top-k | +0.009 | −0.056 | +0.002 | −0.026 |
+| P2 Δgap final dets | −0.026 | −0.058 | −0.020 [−0.023,−0.017] | −0.027 [−0.030,−0.023] |
+| P2 Δtop-2 (pre) | −0.034 | −0.004 | −0.024 | −0.000 |
+| P2 ΔTIDE Dupe | −0.72 | −0.70 | −0.41 | −0.62 |
+| P3 τ control (FP32 score ≥ 0.05) | 0.646 | 0.536 | 0.704 | 0.597 |
+| P3 top-10 Jaccard | 0.611 | 0.485 | 0.714 | 0.542 |
+| P4 ΔD-ECE / ΔLaECE₀ | ≈0 | ≈0 | ≈0 | ≈0 |
+| P5 ΔF1 at FP32 thr. | −0.006 | −0.031 | −0.015 | −0.016 |
+| P5 GTs lost | 2.9% | 8.1% | 3.9% | 4.5% |
+Real S8S8 kernels agree with emu on every row for both models.
+
+**Decision rule (§5): NOT met as the claim was written.** It needs P2 + (P3 or P4) on both pairs, with P1 not contradicting.
+- P1 ✔ both (drift small, equal; DFL boxes are *not* more fragile, so Reg-PTQ's concern does not show at INT8 here).
+- P2 as written ("score gap shrinks **and Dupe rises**") ✘: Dupe never rises (falls in all 4 head×model cells).
+  The score-gap half ✔ before NMS/top-k on both (NMS-free shrinks, NMS head does not), but after top-k it is clear on YOLO26n
+  and marginal on YOLOv10n (CIs touch).
+- P3 ✔ both, including the score ≥ 0.05 control (caveat: unequal set sizes, ~12 vs ~82 anchors/img).
+- P4 ✘ both (null).
+- P5 ✔ YOLO26n only. On YOLOv10n the operating-point loss is equal for both heads.
+
+**What the data support instead (revised, narrower claim):**
+"Under INT8, the one-to-one head's top prediction per object loses confidence (top-1 drops, runner-up unchanged), and its
+FP32↔INT8 ranking agreement is lower than the one-to-many head's, on both YOLO26n and YOLOv10n. Duplicates do not leak.
+Whether this costs objects at a deployment threshold depends on how much INT8 hurts the model overall: large on YOLO26n
+(8.1% vs 2.9% of objects lost), none on YOLOv10n."
+→ Next questions: (1) Does YOLOv10n's P5 gap appear with a worse calibrator / smaller calibration set (dose-response)?
+(2) Matched-size P3. (3) Threshold-free Δlogit of matched top-1. (4) Full val2017 for the headline numbers.

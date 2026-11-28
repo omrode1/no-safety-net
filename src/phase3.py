@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.common import VAL_ANN, new_run_dir, write_env
+from src.common import new_run_dir, write_env
 from src.decode import scale_to_original, sigmoid
 from src.heads import HEADS
 from src.metrics import bootstrap as B
@@ -42,7 +42,11 @@ K_OWN = 300  # each dump's own candidate budget (Phase 2 --k)
 # ---------------------------------------------------------------- loading
 
 def load_gt(image_ids) -> dict:
-    d = json.loads(Path(VAL_ANN).read_text())
+    # Read the small per-subset GT file (built once by tide_eval.subset_gt), not the 450 MB instances_val2017.json:
+    # parsing the full file takes 1-2 GB of RAM, and the YOLOv10n Phase 3 run was killed for low memory (NOTES).
+    from src.tide_eval import subset_gt
+
+    d = json.loads(subset_gt(image_ids).read_text())
     cat = {c: i for i, c in enumerate(sorted(c["id"] for c in d["categories"]))}
     want = set(int(i) for i in image_ids)
     gt = {i: ([], [], []) for i in want}
@@ -66,9 +70,10 @@ def load_dump(d: Path) -> dict:
             for h in HEADS:
                 co, do = z[f"{h}_cand_offsets"], z[f"{h}_dets_offsets"]
                 cs, ds = slice(co[i], co[i + 1]), slice(do[i], do[i + 1])
+                # float32 as stored (halves RAM vs float64); metric code upcasts where it computes
                 rec[h] = {"anchor": z[f"{h}_cand_anchor"][cs].astype(np.int64),
-                          "logits": z[f"{h}_cand_logits"][cs].astype(np.float64),
-                          "box": z[f"{h}_cand_box"][cs].astype(np.float64),
+                          "logits": z[f"{h}_cand_logits"][cs],
+                          "box": z[f"{h}_cand_box"][cs],
                           "det_box": z[f"{h}_dets_box"][ds].astype(np.float64),
                           "det_score": z[f"{h}_dets_score"][ds].astype(np.float64),
                           "det_cls": z[f"{h}_dets_cls"][ds].astype(np.int64)}
@@ -82,11 +87,11 @@ def prepare(rec: dict, head: str, own_only: bool) -> dict:
     """Candidate scores/boxes in original coords. own_only keeps this model's own top-K anchors
     (a quantized dump also stores the FP32 reference anchors, which must not count as its predictions)."""
     c = rec[head]
-    scores = sigmoid(c["logits"])
+    scores = sigmoid(c["logits"].astype(np.float64))  # per-image upcast: same maths as float64 dumps
     mx = scores.max(1)
     own = np.sort(np.argsort(-mx, kind="stable")[:K_OWN]) if own_only else np.arange(len(mx))
     r, pad, hw = rec["meta"]
-    return {"anchor": c["anchor"], "box_in": c["box"], "scores": scores, "max": mx, "own": own,
+    return {"anchor": c["anchor"], "box_in": c["box"].astype(np.float64), "scores": scores, "max": mx, "own": own,
             "box": scale_to_original(c["box"], r, pad, hw)}
 
 
