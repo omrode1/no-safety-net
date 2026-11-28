@@ -236,6 +236,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", type=Path, required=True, help="Phase 2 run dir")
     ap.add_argument("--b", type=int, default=1000, help="bootstrap resamples")
+    ap.add_argument("--skip", default=None, help="regex: config families to leave out (e.g. a broken fp16 arm)")
     a = ap.parse_args()
     src = a.source.resolve()
     p2 = json.loads((src / "metrics.json").read_text())["configs"]
@@ -253,7 +254,7 @@ def main() -> None:
     families = defaultdict(list)
     for cfg in sorted(p.name for p in (src / "dumps").iterdir()):
         fam = family_of(cfg)
-        if fam:
+        if fam and not (a.skip and re.search(a.skip, fam)):
             families[fam].append(cfg)
 
     from src.tide_eval import dets_to_coco, subset_gt, tide_errors

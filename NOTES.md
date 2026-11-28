@@ -400,3 +400,17 @@ Relation to prior work: Ultralytics PR #25020 keeps *Sigmoid* out of TensorRT IN
 upstream of the Sigmoid.
 **Incident:** the run was stopped for low memory at 00:04 during the last Phase 3; that Phase 3 finished as an orphan, and the
 remaining steps (Phase 3b, margin, dose) were resumed. All runs complete; nothing overwritten.
+
+### 2026-11-29 (night) · s-size models: two problems diagnosed before continuing
+Command: `bash scripts/run_small_models.sh <log>` (then a manual continuation, see below).
+1. **YOLO26s Phase 0 "CHECK FAILED" is float32 accumulation, not an export bug** (`runs/2026-11-29_phase0-sanity_001019/`). Decode parity is exact
+   (box ≤ 6e-5 px, score ≤ 8e-8, 0 class mismatches); ONNX vs PyTorch scores ≤ 4.3e-5. The raw-output test missed (worst |Δ| 3.2e-3 on
+   `o2o_cls_p4`, logits up to |67|) and boxes differ by 0.018 px vs the 0.01 px limit. Diagnosis (scratch probe, 8 images): relative error
+   |Δ|/(|a|+1) ≤ 4.4e-4 on every output, and it persists with ORT graph optimisation off (1.5e-3 abs), so it is accumulation order in a
+   wider model. The tolerances were set on nano models. Accepted as an exception; Phase 2 for YOLO26s was run directly (its FP32
+   reference reproduces the Phase 0 subset AP).
+2. **YOLOv10s FP16 lost 10.5 / 8.3 AP → §6 guardrail stop** (`runs/2026-11-29_phase2-yolov10s-subset500_*`). Diagnosis: in PyTorch
+   `.half()` on CUDA, every value of `o2m_box_p3` and `o2o_box_p3` is **NaN** (409600 = 64 DFL channels × 80 × 80) on every test image;
+   all backbone/neck layers stay within 1e-2 relative of FP32. So the P3 box branch overflows in FP16. This concerns only the FP16
+   reference arm (INT8 runs in ORT float32 maths, and its AP is fine: −1.3 / −0.5). Action: Phase 3 for YOLOv10s skips the fp16 family
+   (`phase3 --skip '^fp16$'`, new option); YOLO26s ran without FP16.
