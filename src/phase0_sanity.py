@@ -20,6 +20,7 @@ import numpy as np
 import torch
 
 from src import decode as D
+from src.heads import detect, split_outputs
 from src.common import VAL_IMAGES, WEIGHTS, all_val_ids, load_image, new_run_dir, val_subset, write_env
 from src.evalcoco import coco_ap, to_coco_json
 from src.rawhead import OUTPUT_NAMES, export_onnx, load_rawheads
@@ -29,28 +30,6 @@ RTOL_ONNX = 1e-4  # relative part, for large-magnitude logits (see check_onnx_pa
 TOL_SCORE = 1e-4  # decoded sigmoid scores
 TOL_BOX_PX = 1e-2  # decoded boxes, pixels at 640 input
 TOL_DECODE = 1e-3  # our decode vs Ultralytics decode (pixels / probabilities)
-
-
-def split_outputs(outs) -> dict:
-    """12 raw tensors -> per head: decoded xyxy boxes (A,4) in model-input pixels, sigmoid scores (A,80)."""
-    o = {n: np.asarray(t)[0] for n, t in zip(OUTPUT_NAMES, outs)}
-    res = {}
-    for h in ("o2m", "o2o"):
-        box = [o[f"{h}_box_{lv}"] for lv in ("p3", "p4", "p5")]
-        cls = [o[f"{h}_cls_{lv}"] for lv in ("p3", "p4", "p5")]
-        pts, strd = D.make_anchors([b.shape[1:] for b in box])
-        res[h] = (D.decode_boxes(D.concat_levels(box).astype(np.float64), pts, strd),
-                  D.sigmoid(D.concat_levels(cls).astype(np.float64)))
-    return res
-
-
-def detect(outs, ratio, pad, hw) -> dict:
-    """Raw outputs -> final detections per head in original-image coordinates."""
-    heads = split_outputs(outs)
-    dets = {"o2m": D.postprocess_one2many(*heads["o2m"]), "o2o": D.postprocess_one2one(*heads["o2o"])}
-    for d in dets.values():
-        d["boxes"] = D.scale_to_original(d["boxes"], ratio, pad, hw)
-    return dets
 
 
 def check_decode_parity(raw, images) -> dict:

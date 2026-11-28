@@ -16,8 +16,7 @@ from __future__ import annotations
 import torch
 from torch import nn
 
-LEVELS = ("p3", "p4", "p5")
-OUTPUT_NAMES = [f"{h}_{k}_{lv}" for h in ("o2m", "o2o") for k in ("box", "cls") for lv in LEVELS]
+from src.heads import LEVELS, OUTPUT_NAMES  # noqa: F401  (single source of truth, torch-free)
 
 
 class RawHeads(nn.Module):

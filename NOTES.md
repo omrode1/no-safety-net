@@ -82,3 +82,53 @@ Command: `python -m src.phase0_sanity --weights yolo26n.pt --full` -> `runs/2026
 4. YOLO26 has `reg_max=1` (no DFL). `RawHeads` raises on reg_max>1, so YOLOv10 (DFL) will need a DFL decode before Phase 1 there.
 5. Interesting for later: on FP32 the NMS head is +0.6 AP over the NMS-free head on full val (+1.4 on the subset).
    The baselines aren't equal, which is another reason to compare paired deltas only.
+
+### 2026-11-28 · Phase 2 probe: how INT8 should be executed (YOLO26n, 200 imgs, 64 calib imgs)
+Script: scratch probe (not kept). Results are what shaped `src/quantize.py` defaults:
+
+| variant | NMS head AP | NMS-free AP |
+|---|---|---|
+| FP32 | 43.9 | 43.5 |
+| U8S8 (ORT default), real kernels | 38.3 | 36.5 |
+| U8S8, emulated (graph opt off) | 42.9 | 41.1 |
+| S8S8, real kernels | 42.5 | 40.6 |
+| S8S8, emulated | 42.9 | 41.1 |
+| U8S8, head outputs float, emulated | 42.6 | 41.1 |
+
+- **ORT U8S8 real kernels are broken on this CPU** (Ryzen 4600H, no VNNI): −4.5 AP vs the identical model emulated.
+  This is ORT's documented U8S8 overflow on non-VNNI x86. Toolchain artifact (§3.2), not science. → Default activations **S8**.
+- **Emulated INT8** (QDQ graph with ORT graph optimisation off = float maths on dequantized values) is the **primary**
+  measurement: it is the quantization noise itself, independent of any CPU's integer kernels. Real S8S8 kernels = robustness arm.
+- Quantizing the head outputs (Q/DQ on every raw output; ORT adds it by default) barely matters at this level.
+  Default keeps it (closest to an INT8 accelerator); `--out-float` is the Phase 4 ablation.
+- **ORT 1.32.0 calibrator bug:** with `extra_options={"CalibMaxIntermediateOutputs": N}`, MinMaxCalibrater.collect_data
+  *clears* the buffer each time it fills, without recording its ranges, so only the last `count % N` images calibrate the
+  model, silently (64 imgs with N=16 → "No data is collected"). Never use that option. Worth reporting upstream (ask Om).
+
+### 2026-11-28 · Phase 2: quantize + dump, YOLO26n, 500-image subset · guardrail OK
+Commands: `python -m src.phase2 --weights yolo26n.pt` (first attempt, see below), then
+`python -m src.phase2 --resume runs/2026-11-28_phase2-yolo26n-subset500_172623` → same run dir.
+INT8 = MinMax, 512 calibration images from the train2017 pool, per-channel S8 weights, S8 activations, QDQ, Conv/Gemm/MatMul.
+
+| config | NMS head AP (Δ) | NMS-free AP (Δ) |
+|---|---|---|
+| FP32 (reference) | 41.82 | 40.35 |
+| FP16 (torch CUDA) | 41.84 (+0.02) | 40.35 (+0.00) |
+| INT8 seed 0, emu | 38.38 (−3.44) | 36.10 (−4.25) |
+| INT8 seed 1, emu | 38.37 (−3.44) | 36.14 (−4.20) |
+| INT8 seed 2, emu | 38.25 (−3.57) | 36.73 (−3.62) |
+| INT8 seed 0, real | 38.64 (−3.18) | 36.52 (−3.83) |
+| INT8 seed 1, real | 38.36 (−3.46) | 35.71 (−4.64) |
+| INT8 seed 2, real | 38.57 (−3.25) | 36.27 (−4.08) |
+
+Mean ΔAP over 3 seeds (emu): NMS head −3.48, NMS-free −4.02. In all 6 configs the NMS-free head loses more, by 0.05–1.2 AP.
+**Not a finding yet:** no CIs, and 500 images only. Phase 3 needs paired bootstrap over images; ΔAP alone is also not the claim (P2–P5 are).
+
+**Surprises**
+1. *512 calibration images hurt more than 64* (probe: −1.0 / −2.4 with 64 imgs; here −3.5 / −4.0). Likely MinMax: more images →
+   more extreme activations → wider ranges → coarser INT8 steps for typical values. Ultralytics reports −2.2 for YOLO26n with ORT.
+   → Phase 4 must sweep calibrator (Percentile / Entropy) and calibration size (64/256/512); MinMax-512 may be the worst setting.
+2. *First attempt killed by Claude Code for low system memory* (7.4 GB laptop, ~1.7 GB free) while loading CUDA for FP16 after
+   FP32 had finished. Fix: every step runs in its own subprocess, FP16 runs last, `--resume` continues in the same run dir
+   without overwriting existing dumps. FP32 from the first attempt was adopted, not recomputed.
+3. Dump size: 954 MB for 8 configs × 500 images (gitignored). Full val would be ~10× that per run.
