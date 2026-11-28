@@ -1,0 +1,15 @@
+{
+  "analysis": "margin x shift (P5 follow-up)",
+  "sources": [
+    "2026-11-28_phase2-yolo26n-subset500_172623",
+    "2026-11-28_phase2-yolov10n-subset500_190724",
+    "2026-11-28_phase2-yolov10n-subset500_221937"
+  ],
+  "bootstrap": 1000,
+  "split": "A even (threshold), B odd (evaluate)",
+  "git": {
+    "commit": "73e710065d58dd2e489667b8d15789ad5e7228f0",
+    "branch": "feat/margin-analysis",
+    "dirty": true
+  }
+}
