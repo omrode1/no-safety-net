@@ -3,3 +3,13 @@ Read START_HERE.md first; it is the full brief for this project.
 Follow the §6 guardrails (no runs/ overwrites, ask before >2 GB downloads or training, stop on >10 AP drop).
 Decisions and the running lab log live in NOTES.md; read its "Decisions" section before planning work.
 Om is learning while building: explain *why* in commits and NOTES, not just *what*.
+
+## Git workflow
+- **Big changes go through a branch + PR.** This covers architecture or pipeline changes (export / quantize / dump / metrics
+  design), new modules, refactors, and any change that adds or removes a lot of files or code.
+  Steps: create a branch (`feat/…`, `fix/…`, `exp/…`), commit, push, open a PR against `main` with `gh pr create`,
+  then merge it (`gh pr merge --squash --delete-branch`). The PR body says what changed and **why**.
+- **Small changes can go straight to `main`.** For example: NOTES.md log entries, typo fixes, one-line config tweaks.
+- **No Claude attribution.** No `Co-Authored-By: Claude` trailer and no "Generated with Claude Code" footer in commits or PRs.
+- Never commit data, weights, `.onnx` or prediction dumps (see `.gitignore`). Never rewrite pushed history on `main`.
+- `gh` is at `C:\Program Files\GitHub CLI\gh.exe` (not on the Git Bash PATH).
