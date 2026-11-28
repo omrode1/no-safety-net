@@ -461,3 +461,22 @@ top-2 before NMS/top-k is unchanged for NMS-free (−0.003 / −0.001).
    non-overlapping CIs). The subset (500) could not resolve it. Revised: YOLOv10n's penalty is ~⅓ of YOLO26n's (+1.4 vs +4.9 pp), not zero.
    The matched-damage (W6A8) and margin conclusions stand as *relative* statements (head-selectivity is much weaker on YOLOv10n).
 4. P1 (no extra box damage), "duplicates do not leak", and P4 (survivors stay calibrated) all hold at full scale.
+
+### 2026-11-29 (night) · Second toolchain (§3.2): NNCF PTQ (ORT emu) and NNCF + OpenVINO runtime
+Commands: `bash scripts/run_toolchains.sh <log>` (+ manual resume). Runs (500-image subset, 512 calib, 3 seeds):
+NNCF emu `…yolo26n-subset500_042300`, `…yolov10n-subset500_042118` (identical duplicate `…_043959`); OpenVINO
+`…yolov10n-subset500_043958` (identical duplicate `…_045621`), `…yolo26n-subset500_041807` (seed 0 only).
+Margin: `runs/2026-11-29_margin-analysis_050907`. Summary table in RESULTS.md.
+- **NNCF (a different PTQ algorithm, same execution):** the one-to-one confidence drop holds on both models (Δlogit top-1: 26n −1.19 vs −0.15;
+  v10n −0.62 vs −0.15; confident-TP shift 26n −0.48 vs −0.10). YOLO26n's P5 holds (objects lost 5.2% vs 1.7%; ΔF1 −0.014 vs −0.001) although its
+  NMS-free head loses *less* AP (−2.11 vs −2.33). YOLOv10n: small penalty (2.8% vs 2.3%).
+- **OpenVINO runtime:** (a) NNCF's QDQ ONNX on OpenVINO's ONNX frontend gives AP ≈ 0 (class logits capped near −5; ORT runs the same
+  file correctly; OpenVINO runs the FP32 model correctly) → toolchain incompatibility; the IR route (`ov.convert_model` → `nncf.quantize`)
+  was used. (b) Via IR, OpenVINO INT8 damages the **one-to-many box branch**: YOLO26n NMS-head ΔAP −13.5, box IoU 0.84 → the §6
+  guardrail stopped that run after seed 0. YOLOv10n: both heads degrade about equally (−1.8 / −2.9 AP, objects lost 5.6% / 5.4%). Not usable for the
+  head-vs-head question because the other head is broken differently; logged as a toolchain effect.
+- **Environment change:** `pip install nncf openvino` downgraded numpy 2.5.4 → 2.4.6. Recorded INT8 AP, drift, ΔF1 and τ reproduce to
+  6 decimals under 2.4.6. requirements.lock regenerated.
+- **Incidents:** first NNCF step failed with exit 0xC0000142 (STATUS_DLL_INIT_FAILED: Windows could not start the worker during a
+  low-memory moment); the run was retried as a new run. The memory stop again left the original script alive, so it ran in parallel with
+  the resume job. The duplicates are identical, all are kept (§6), and the analysis uses the first complete run of each.

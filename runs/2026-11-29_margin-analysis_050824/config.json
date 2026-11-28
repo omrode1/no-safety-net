@@ -1,0 +1,16 @@
+{
+  "analysis": "margin x shift (P5 follow-up)",
+  "sources": [
+    "2026-11-28_phase2-yolo26n-subset500_172623",
+    "2026-11-28_phase2-yolov10n-subset500_190724",
+    "2026-11-29_phase2-yolo26n-subset500_042300",
+    "2026-11-29_phase2-yolov10n-subset500_042118"
+  ],
+  "bootstrap": 1000,
+  "split": "A even (threshold), B odd (evaluate)",
+  "git": {
+    "commit": "ff753dcaa5424e31528be17a41b6704391da3deb",
+    "branch": "exp/nncf-openvino",
+    "dirty": true
+  }
+}

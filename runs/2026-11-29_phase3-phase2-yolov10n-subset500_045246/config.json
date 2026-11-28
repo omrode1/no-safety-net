@@ -1,0 +1,22 @@
+{
+  "phase": 3,
+  "source": "runs\\2026-11-29_phase2-yolov10n-subset500_043958",
+  "bootstrap": 1000,
+  "drift_min_score": 0.1,
+  "gap_iou": 0.5,
+  "kendall_k": 100,
+  "jaccard_k": [
+    10,
+    100
+  ],
+  "threshold": "F1-optimal for FP32 on split A (even positions)",
+  "eval_split": "B (odd positions)",
+  "ece_bins": 25,
+  "match_iou": 0.5,
+  "laece_match_iou": "> 0",
+  "git": {
+    "commit": "ff753dcaa5424e31528be17a41b6704391da3deb",
+    "branch": "exp/nncf-openvino",
+    "dirty": true
+  }
+}
