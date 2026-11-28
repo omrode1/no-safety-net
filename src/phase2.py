@@ -43,12 +43,13 @@ def int8_tag(cfg: dict, seed: int) -> str:
     pt = "_pt" if cfg.get("per_tensor", False) else ""  # older configs predate the flag
     wb = f"_w{cfg['weight_bits']}" if cfg.get("weight_bits", 8) < 8 else ""
     kf = f"_kf{cfg['kf_tag']}" if cfg.get("keep_float") else ""
+    kf += {"ort": "", "nncf": "_nncf", "nncf-ov": "_nncfov"}[cfg.get("quantizer", "ort")]
     return f"int8_{cfg['method']}_n{cfg['n_calib']}_{cfg['act']}{pt}{wb}{kf}{'_fout' if cfg['out_float'] else ''}_s{seed}"
 
 
 def run_step(run: Path, cfg: dict, name: str) -> None:
     """Worker: one step in a fresh process. Imports heavy modules only here."""
-    from src.dump import OrtRunner, TorchFP16Runner, dump, load_candidate_anchors
+    from src.dump import OrtRunner, OvRunner, TorchFP16Runner, dump, load_candidate_anchors
     from src.quantize import quantize
     from src.rawhead import export_onnx, load_rawheads
 
@@ -70,9 +71,17 @@ def run_step(run: Path, cfg: dict, name: str) -> None:
         else:
             tag, exec_ = name.rsplit("_", 1)
             seed = int(tag.rsplit("_s", 1)[1])
-            model = models / f"{tag}.onnx"
+            model = models / (f"{tag}.xml" if cfg.get("quantizer") == "nncf-ov" else f"{tag}.onnx")
             if model.exists():
                 recipe = json.loads(Path(str(model) + ".json").read_text())
+            elif cfg.get("quantizer") == "nncf-ov":  # OpenVINO-native: IR + NNCF, run with exec 'ov'
+                from src.quantize_nncf import quantize_nncf_ov
+
+                recipe = quantize_nncf_ov(fp32, model, seed=seed, n_calib=cfg["n_calib"])
+            elif cfg.get("quantizer", "ort") == "nncf":  # second toolchain (src/quantize_nncf.py)
+                from src.quantize_nncf import quantize_nncf
+
+                recipe = quantize_nncf(fp32, model, seed=seed, n_calib=cfg["n_calib"])
             else:
                 base, wb_info = fp32, None
                 if cfg.get("weight_bits", 8) < 8:  # low-bit weight dose: round weights first (src/weightbits.py)
@@ -89,7 +98,8 @@ def run_step(run: Path, cfg: dict, name: str) -> None:
                 if wb_info:
                     recipe["weight_bits"] = wb_info
                     Path(str(model) + ".json").write_text(json.dumps(recipe, indent=2))
-            res = dump(OrtRunner(model, exec_), ids, dumps / name, ref, k)
+            runner = OvRunner(model) if exec_ == "ov" else OrtRunner(model, exec_)
+            res = dump(runner, ids, dumps / name, ref, k)
             extra = {"precision": "int8", "exec": exec_, "recipe": recipe}
     (run / "steps" / f"{name}.json").write_text(json.dumps({**extra, **res}, indent=2))
 
@@ -120,7 +130,8 @@ def main() -> None:
     ap.add_argument("--weights", default="yolo26n.pt")
     ap.add_argument("--split", choices=["subset500", "full"], default="subset500")
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
-    ap.add_argument("--exec", nargs="+", default=["emu", "real"], choices=["emu", "real"])
+    ap.add_argument("--exec", nargs="+", default=["emu", "real"], choices=["emu", "real", "ov"])
+    ap.add_argument("--quantizer", default="ort", choices=["ort", "nncf", "nncf-ov"], help="PTQ toolchain")
     ap.add_argument("--method", default="minmax", choices=["minmax", "entropy", "percentile"])
     ap.add_argument("--n-calib", type=int, default=512)
     ap.add_argument("--act", default="s8", choices=["s8", "u8"])

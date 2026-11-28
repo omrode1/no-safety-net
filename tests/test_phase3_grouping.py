@@ -25,5 +25,11 @@ def test_weight_bits_dose_name():
     assert family_of("int8_minmax_n512_s8_w4_s1_emu") == "int8_minmax_n512_s8_w4_emu"
 
 
+def test_nncf_openvino_names():
+    fams = {family_of(f"int8_minmax_n512_s8_nncf_s{s}_{e}") for s in (0, 1, 2) for e in ("ov",)}
+    assert fams == {"int8_minmax_n512_s8_nncf_ov"}
+    assert family_of("int8_minmax_n512_s8_nncf_s0_emu") == "int8_minmax_n512_s8_nncf_emu"
+
+
 def test_float_output_ablation_name():
     assert family_of("int8_minmax_n512_s8_fout_s2_emu") == "int8_minmax_n512_s8_fout_emu"

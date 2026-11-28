@@ -1,0 +1,7 @@
+{
+  "source": "yolov10n_rawheads_fp32.onnx",
+  "toolchain": "nncf 3.4.0",
+  "seed": 2,
+  "n_calib": 512,
+  "recipe": "nncf.quantize defaults (preset PERFORMANCE, fast bias correction), ONNX backend"
+}

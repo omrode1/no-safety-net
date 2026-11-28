@@ -1,0 +1,7 @@
+{
+  "source": "yolov10n_rawheads_fp32.onnx",
+  "toolchain": "nncf 3.4.0 + openvino 2026.4.1-22982-e213a147257-releases/2026/4 (IR)",
+  "seed": 0,
+  "n_calib": 512,
+  "recipe": "nncf.quantize defaults on the OpenVINO IR"
+}
