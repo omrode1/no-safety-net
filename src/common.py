@@ -13,11 +13,53 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 COCO = ROOT / "data" / "coco"
 VAL_IMAGES = COCO / "val2017"
-VAL_ANN = COCO / "annotations" / "instances_val2017.json"
+VAL_ANN_FULL = COCO / "annotations" / "instances_val2017.json"
+# Box-only copy of the val annotations (segmentation polygons removed: 20 MB -> 6.4 MB). bbox AP uses only
+# bbox/area/iscrowd/category, so results are identical (all 12 COCO stats verified equal, NOTES 2026-11-29).
+# Built once by ensure_val_ann(). (An earlier comment blamed a '450 MB' file for overnight memory kills: wrong, that is
+# the train annotation size; the real culprit was the GT cache bug in phase3_stream.)
+VAL_ANN = COCO / "annotations" / "instances_val2017_bbox.json"
 CALIB_IMAGES = COCO / "train2017_calib"
 WEIGHTS = ROOT / "weights"
 RUNS = ROOT / "runs"
 IMGSZ = 640
+
+
+def ensure_val_ann() -> Path:
+    """Build the box-only annotation file without ever holding the full JSON object tree in memory."""
+    if VAL_ANN.exists():
+        return VAL_ANN
+    dec = json.JSONDecoder()
+    text = VAL_ANN_FULL.read_text()
+
+    def value_after(key: str, start: int = 0):
+        i = text.index(f'"{key}"', start)
+        i = text.index(":", i) + 1
+        while text[i].isspace():
+            i += 1
+        return i
+
+    out = {}
+    for key in ("info", "licenses", "images", "categories"):
+        out[key], _ = dec.raw_decode(text, value_after(key))
+    i = value_after("annotations")
+    assert text[i] == "["
+    i += 1
+    anns = []
+    while True:
+        while text[i].isspace() or text[i] == ",":
+            i += 1
+        if text[i] == "]":
+            break
+        a, i = dec.raw_decode(text, i)
+        a.pop("segmentation", None)
+        anns.append(a)
+    del text
+    out["annotations"] = anns
+    tmp = VAL_ANN.with_suffix(".part")
+    tmp.write_text(json.dumps(out))
+    tmp.rename(VAL_ANN)
+    return VAL_ANN
 
 
 def val_subset(n: int = 500, seed: int = 0) -> list[int]:

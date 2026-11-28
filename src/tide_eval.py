@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.common import COCO, VAL_ANN
+from src.common import COCO, VAL_ANN, ensure_val_ann
 from src.heads import HEADS
 
 ERRORS = ("Cls", "Loc", "Both", "Dupe", "Bkg", "Miss")
@@ -22,7 +22,7 @@ def subset_gt(image_ids) -> Path:
     ids = sorted(int(i) for i in image_ids)
     out = COCO / "annotations" / f"instances_val2017_subset{len(ids)}_{abs(hash(tuple(ids))) % 10**8}.json"
     if not out.exists():
-        d = json.loads(Path(VAL_ANN).read_text())
+        d = json.loads(ensure_val_ann().read_text())
         keep = set(ids)
         d["images"] = [im for im in d["images"] if im["id"] in keep]
         d["annotations"] = [a for a in d["annotations"] if a["image_id"] in keep]
