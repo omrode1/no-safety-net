@@ -53,3 +53,32 @@ Om's lead (§8 TODO): exact phrase not found.
 
 **Not run (redo manually):** Semantic Scholar forward citations of Sun et al. 2012.05780 and Kuzucu et al. 2405.20459 (API returned 429);
 Google Scholar; in-repo GitHub issue search for THU-MIG/yolov10 and roboflow/rf-detr. arXiv coverage after ~Oct 2026 may be incomplete.
+
+### 2026-11-28 · Phase 0 sanity, YOLO26n (both heads) · PASS
+Command: `python -m src.phase0_sanity --weights yolo26n.pt --full` -> `runs/2026-11-28_phase0-sanity_144020/`
+- **Decode parity vs Ultralytics' own Detect head (same input):** box ≤ 6e-5 px, score ≤ 7e-8, 0 class mismatches over 300 rows.
+  Our NumPy post-processing is a faithful copy of Ultralytics', for both heads.
+- **ONNX Runtime FP32 vs PyTorch FP32:** worst raw diff 1.27e-3 (o2o_cls_p4); relative to range ~1e-5 on all 12 outputs;
+  decoded scores ≤ 4.2e-5, boxes ≤ 0.008 px.
+- **FP32 AP (square 640 letterbox, conf 0.001, max_det 300, NMS IoU 0.7):**
+
+  | Split | one-to-many + NMS | one-to-one (NMS-free) |
+  |---|---|---|
+  | 500-img subset (`configs/val_subset_500_seed0.txt`) | 41.8 | 40.4 |
+  | full val2017 (5000) | 40.9 | 40.3 |
+
+  The published YOLO26n figure is 40.9 (NMS-free, Ultralytics rect val). Our 40.3 is 0.6 lower, as expected from square
+  letterboxing (more padding, smaller objects). It is the same for every precision, so paired deltas are unaffected.
+- **Timing:** ~0.1 s/image ORT CPU including NMS decode; full val ≈ 8.5 min.
+
+**Surprises / decisions**
+1. *First run failed check B* (`runs/2026-11-28_phase0-sanity_143745/`, kept per §6): a pure 1e-3 absolute bound on raw
+   outputs. Diagnosis: logits reach about ±150, where float32 spacing plus different conv accumulation order give ~1e-3 abs
+   diffs (relative ~1e-5). It happened with ORT graph optimisation both on and off, so it isn't an optimiser rewrite.
+   New criterion: `|a-b| ≤ 1e-3 + 1e-4·|a|` on raw outputs, **plus** decoded scores < 1e-4 and boxes < 0.01 px.
+2. *One ONNX graph for both heads, not two files.* Both heads read the same neck features in one forward pass, so the shared
+   backbone is identical by construction, and INT8 backbone calibration will be literally shared.
+3. *Never call Ultralytics `fuse()`* on end2end models: `Detect.fuse()` deletes the unused head. `RawHeads` refuses such models.
+4. YOLO26 has `reg_max=1` (no DFL). `RawHeads` raises on reg_max>1, so YOLOv10 (DFL) will need a DFL decode before Phase 1 there.
+5. Interesting for later: on FP32 the NMS head is +0.6 AP over the NMS-free head on full val (+1.4 on the subset).
+   The baselines aren't equal, which is another reason to compare paired deltas only.

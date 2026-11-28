@@ -1,0 +1,19 @@
+{
+  "phase": 0,
+  "weights": "yolo26n.pt",
+  "subset_n": 500,
+  "subset_seed": 0,
+  "imgsz": 640,
+  "letterbox": "square",
+  "conf": 0.001,
+  "iou_nms": 0.7,
+  "max_det": 300,
+  "precision": "fp32",
+  "runtime": "onnxruntime-cpu",
+  "full_val": true,
+  "git": {
+    "commit": "b522c0863abc395ca1a77277b68669b674e2f9d1",
+    "branch": "phase0/sanity",
+    "dirty": true
+  }
+}
