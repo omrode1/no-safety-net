@@ -1,0 +1,17 @@
+{
+  "source": "yolo26n_rawheads_fp32.onnx",
+  "seed": 0,
+  "n_calib": 128,
+  "method": "minmax",
+  "per_channel": true,
+  "activations": "s8",
+  "weights": "s8",
+  "format": "QDQ",
+  "ops": [
+    "Conv",
+    "Gemm",
+    "MatMul"
+  ],
+  "out_float": false,
+  "calib_sha1": "558db0409c0c9dd6a90a29ce7a2707bd86129930"
+}

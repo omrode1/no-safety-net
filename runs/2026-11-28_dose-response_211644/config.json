@@ -1,0 +1,21 @@
+{
+  "phase": 4,
+  "analysis": "dose-response of P5",
+  "sources": [
+    "2026-11-28_phase3-phase2-yolo26n-subset500_184632",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_203958",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_204906",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_210141",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_211439",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_193045",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_200946",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_201756",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_202419",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_203317"
+  ],
+  "git": {
+    "commit": "b42bfd1ca73817f28e5bd4e6f7b30b96ba99ae0c",
+    "branch": "exp/dose-response",
+    "dirty": true
+  }
+}

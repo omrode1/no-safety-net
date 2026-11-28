@@ -226,3 +226,39 @@ Whether this costs objects at a deployment threshold depends on how much INT8 hu
 (8.1% vs 2.9% of objects lost), none on YOLOv10n."
 → Next questions: (1) Does YOLOv10n's P5 gap appear with a worse calibrator / smaller calibration set (dose-response)?
 (2) Matched-size P3. (3) Threshold-free Δlogit of matched top-1. (4) Full val2017 for the headline numbers.
+
+### 2026-11-28 · Dose-response of P5 (both models, INT8 emu, 500 images)
+Commands: `bash scripts/run_dose_ladder.sh <log>` (MinMax 32/128/1024 per-channel + 512 per-tensor, both models), then
+`python -m src.dose` → `runs/2026-11-28_dose-response_<time>/` (`dose.md` table, `dose.png` figure, `dose.json`).
+MinMax only: ORT's Percentile/Entropy calibrators keep every calibration image's activations in RAM (HistogramCalibrater.collect_data).
+
+| model | setting | ΔAP NMS / NMS-free | ΔF1 NMS | ΔF1 NMS-free | objects lost NMS / NMS-free | lost penalty |
+|---|---|---|---|---|---|---|
+| YOLOv10n | MinMax-32 | −0.98 / −1.09 | −0.012 | −0.018 | 2.9% / 3.5% | +0.6 pp |
+| YOLOv10n | MinMax-128 | −1.24 / −1.56 | −0.018 | −0.015 | 4.0% / 4.1% | +0.2 pp |
+| YOLOv10n | MinMax-512 | −1.50 / −1.82 | −0.015 | −0.016 | 3.9% / 4.5% | +0.6 pp |
+| YOLOv10n | MinMax-1024 (1 seed) | −1.91 / −1.73 | −0.016 | −0.022 | 4.3% / 4.8% | +0.5 pp |
+| YOLOv10n | MinMax-512 per-tensor | −2.09 / −2.00 | −0.015 | −0.014 | 4.2% / 4.6% | +0.4 pp |
+| YOLO26n | MinMax-32 | −2.51 / −2.94 | −0.006 | −0.021 | 2.9% / 4.9% | +2.0 pp |
+| YOLO26n | MinMax-1024 (1 seed) | −2.84 / −3.83 | −0.016 | −0.029 | 3.4% / 7.5% | +4.1 pp |
+| YOLO26n | MinMax-128 | −3.41 / −3.82 | −0.006 | −0.038 | 3.0% / 9.4% | +6.4 pp |
+| YOLO26n | MinMax-512 | −3.48 / −4.03 | −0.006 | −0.031 | 2.9% / 8.1% | +5.2 pp |
+| YOLO26n | MinMax-512 per-tensor | −5.45 / −6.68 | −0.017 | −0.060 | 5.1% / 11.9% | +6.8 pp |
+(CIs in dose.md. On YOLO26n the two heads' CIs never overlap; on YOLOv10n they always overlap.)
+
+**Reading.**
+- YOLO26n: the NMS-free penalty grows with INT8 damage (+2.0 → +6.8 pp objects lost; ΔF1 gap −0.014 → −0.043),
+  while the NMS head's loss stays nearly flat until the harshest setting. Dose-response holds *within* YOLO26n.
+- YOLOv10n: no penalty at any dose (+0.2 to +0.6 pp, CIs overlap). Even per-tensor weights only reach about −2 AP; YOLOv10n is far more INT8-robust.
+- **Not conclusive across models:** the damage ranges do not overlap (YOLOv10n −1.0…−2.1, YOLO26n −2.7…−6.1). At the closest
+  points (YOLOv10n per-tensor −2.05 vs YOLO26n MinMax-32 −2.7) the penalties are +0.4 vs +2.0 pp. So "YOLOv10n shows no P5 because
+  its dose is too low" stays plausible but untested. A harsher YOLOv10n dose (e.g. 4-bit weights, or INT8 inside the DFL/head only)
+  would be needed to overlap the ranges.
+- Calibration size is not a monotone dose: on YOLO26n, 1024 images hurt *less* than 128/512. That's why the x-axis is measured ΔAP, not the setting.
+- Determinism check, for free: two YOLO26n settings (1024, per-tensor) ran twice because of the ladder race; every number matched.
+
+**Ladder incident (logged for the record).** Claude Code stopped the ladder for low memory at 20:43. The ladder script survived and
+kept running in parallel with a resume job. (1) YOLO26n MinMax-128 stopped after seed 0; it was later completed with
+`--resume` (`runs/2026-11-28_phase2-yolo26n-subset500_204144/`). (2) Phase 3 picked "the newest phase2 dir", which was the other job's
+half-finished run, and crashed with KeyError (`runs/…_phase3-…_210128/`, kept). Fixed: the script now reads the run dir that Phase 2 prints;
+`dose.py` keeps one row per (model, setting). Duplicate runs `…_204421`/`…_205441` (1024) and `…_205005`/`…_210248` (per-tensor) are kept.
