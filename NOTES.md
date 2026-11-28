@@ -132,3 +132,9 @@ Mean ΔAP over 3 seeds (emu): NMS head −3.48, NMS-free −4.02. In all 6 confi
    FP32 had finished. Fix: every step runs in its own subprocess, FP16 runs last, `--resume` continues in the same run dir
    without overwriting existing dumps. FP32 from the first attempt was adopted, not recomputed.
 3. Dump size: 954 MB for 8 configs × 500 images (gitignored). Full val would be ~10× that per run.
+
+### 2026-11-28 · ORT calibrator bug: fix prepared for upstream (issue #9)
+Repro, two-part fix and regression tests are in `upstream/onnxruntime-minmax-max-intermediate-outputs/`.
+Fixing the dropped-data bug exposes a second one: `merge_range` uses builtin `min()`/`max()` and crashes on per-channel
+ranges. It was unreachable before only because bug 1 discarded the batches first. The PR fixes both.
+Not filed: `github.com/microsoft/onnxruntime` returns 404 (web and API) today. Re-check, then file from Om's account.
