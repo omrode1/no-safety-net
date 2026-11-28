@@ -83,7 +83,7 @@ def figure(rows, path: Path) -> None:
 
     models = sorted({r["model"] for r in rows})
     metrics = [("df1", "ΔF1 at FP32-tuned threshold", 1), ("lost", "Objects lost vs FP32 (%)", 100)]
-    fig, axes = plt.subplots(len(metrics), len(models), figsize=(5.4 * len(models), 7.8), squeeze=False,
+    fig, axes = plt.subplots(len(metrics), len(models), figsize=(5.4 * len(models), 7.4), squeeze=False,
                              sharex=True, facecolor="white")
     for j, model in enumerate(models):
         rs = sorted((r for r in rows if r["model"] == model), key=lambda r: r["x_damage"])
@@ -106,11 +106,6 @@ def figure(rows, path: Path) -> None:
                     ax.annotate("NMS-free" if h == "o2o" else "NMS", (x[0], y[0]), textcoords="offset points",
                                 xytext=(-8, 8 if up else -8), ha="right", va="bottom" if up else "top",
                                 fontsize=9, color=INK)
-            if i == 0:  # dose names once per column, along the top edge, clear of the data
-                for r in rs:
-                    ax.annotate(r["dose"], (r["x_damage"], 1), xycoords=("data", "axes fraction"),
-                                textcoords="offset points", xytext=(0, 3), ha="left", va="bottom", fontsize=7.5,
-                                color=INK2, rotation=45)
             if key == "df1":
                 ax.axhline(0, color=AXIS, linewidth=1, zorder=1)
             ax.grid(True, color=GRID, linewidth=0.8)
@@ -124,15 +119,17 @@ def figure(rows, path: Path) -> None:
             if j == 0:
                 ax.set_ylabel(ylabel, color=INK2, fontsize=10)
             if i == 0:
-                ax.set_title(model, color=INK, fontsize=12, loc="left", pad=62)
+                ax.set_title(model, color=INK, fontsize=12, loc="left", pad=8)
             if i == len(metrics) - 1:
                 ax.set_xlabel("INT8 damage: mean ΔAP of both heads (more negative = harsher)", color=INK2, fontsize=9)
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.suptitle("Does the NMS-free head's operating-point loss grow with INT8 damage?", color=INK, fontsize=13,
                  x=0.01, ha="left", y=0.995)
-    fig.legend(handles, labels, loc="upper left", bbox_to_anchor=(0.005, 0.955), ncol=2, frameon=False,
+    fig.text(0.01, 0.905, "Each point is one INT8 setting (named in dose.md). Bars: 95% bootstrap CI over images.",
+             color=INK2, fontsize=9, ha="left")
+    fig.legend(handles, labels, loc="upper left", bbox_to_anchor=(0.005, 0.97), ncol=2, frameon=False,
                fontsize=10, labelcolor=INK)
-    fig.tight_layout(rect=(0, 0, 1, 0.91))
+    fig.tight_layout(rect=(0, 0, 1, 0.885))
     fig.savefig(path, dpi=150, facecolor="white")
     plt.close(fig)
 

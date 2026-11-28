@@ -1,0 +1,22 @@
+{
+  "phase": 3,
+  "source": "runs\\2026-11-28_phase2-yolo26n-subset500_205441",
+  "bootstrap": 1000,
+  "drift_min_score": 0.1,
+  "gap_iou": 0.5,
+  "kendall_k": 100,
+  "jaccard_k": [
+    10,
+    100
+  ],
+  "threshold": "F1-optimal for FP32 on split A (even positions)",
+  "eval_split": "B (odd positions)",
+  "ece_bins": 25,
+  "match_iou": 0.5,
+  "laece_match_iou": "> 0",
+  "git": {
+    "commit": "b42bfd1ca73817f28e5bd4e6f7b30b96ba99ae0c",
+    "branch": "exp/dose-response",
+    "dirty": true
+  }
+}
