@@ -43,6 +43,23 @@ class OrtRunner:
         return self.sess.run(self.names, {"images": x})
 
 
+class OvRunner:
+    """OpenVINO CPU runtime (second execution toolchain). Compiles the ONNX file directly; QDQ pairs become real INT8."""
+
+    def __init__(self, path: Path):
+        import openvino as ov
+
+        self.model = ov.Core().compile_model(str(path), "CPU")
+        self.outs = {o.get_any_name(): o for o in self.model.outputs}
+        from src.heads import OUTPUT_NAMES
+
+        self.order = [self.outs[n] for n in OUTPUT_NAMES]
+
+    def __call__(self, x: np.ndarray):
+        r = self.model({"images": x})
+        return [r[o] for o in self.order]
+
+
 class TorchFP16Runner:
     """PyTorch .half() on CUDA (decision §9.1). Outputs are cast back to float32 for identical post-processing."""
 

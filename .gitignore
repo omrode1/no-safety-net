@@ -11,3 +11,6 @@ weights/
 *.parquet
 # runs/ keeps small metadata (config, env, metrics.json) in git; big dumps stay local
 runs/**/dumps/
+# OpenVINO IR model files (regenerable; recipes *.xml.json are kept)
+runs/**/models/*.xml
+runs/**/models/*.bin
