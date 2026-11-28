@@ -1,0 +1,31 @@
+{
+  "phase": 4,
+  "analysis": "dose-response of P5",
+  "sources": [
+    "2026-11-28_phase3-phase2-yolo26n-subset500_184632",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_203958",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_210141",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_211439",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_212320",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_224455",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_225650",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_233456",
+    "2026-11-28_phase3-phase2-yolo26n-subset500_234424",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_193045",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_200946",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_201756",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_202419",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_203317",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_221736",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_223143",
+    "2026-11-28_phase3-phase2-yolov10n-subset500_235425",
+    "2026-11-29_phase3-phase2-yolo26s-subset500_005113",
+    "2026-11-29_phase3-phase2-yolov10n-subset500_000425",
+    "2026-11-29_phase3-phase2-yolov10s-subset500_003359"
+  ],
+  "git": {
+    "commit": "2e1d79c2d1d9ab6bab73b0d3357646250e6f8fa4",
+    "branch": "exp/small-models",
+    "dirty": true
+  }
+}

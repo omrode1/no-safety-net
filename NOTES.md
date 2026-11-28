@@ -400,3 +400,40 @@ Relation to prior work: Ultralytics PR #25020 keeps *Sigmoid* out of TensorRT IN
 upstream of the Sigmoid.
 **Incident:** the run was stopped for low memory at 00:04 during the last Phase 3; that Phase 3 finished as an orphan, and the
 remaining steps (Phase 3b, margin, dose) were resumed. All runs complete; nothing overwritten.
+
+### 2026-11-29 (night) · s-size models: two problems diagnosed before continuing
+Command: `bash scripts/run_small_models.sh <log>` (then a manual continuation, see below).
+1. **YOLO26s Phase 0 "CHECK FAILED" is float32 accumulation, not an export bug** (`runs/2026-11-29_phase0-sanity_001019/`). Decode parity is exact
+   (box ≤ 6e-5 px, score ≤ 8e-8, 0 class mismatches); ONNX vs PyTorch scores ≤ 4.3e-5. The raw-output test missed (worst |Δ| 3.2e-3 on
+   `o2o_cls_p4`, logits up to |67|) and boxes differ by 0.018 px vs the 0.01 px limit. Diagnosis (scratch probe, 8 images): relative error
+   |Δ|/(|a|+1) ≤ 4.4e-4 on every output, and it persists with ORT graph optimisation off (1.5e-3 abs), so it is accumulation order in a
+   wider model. The tolerances were set on nano models. Accepted as an exception; Phase 2 for YOLO26s was run directly (its FP32
+   reference reproduces the Phase 0 subset AP).
+2. **YOLOv10s FP16 lost 10.5 / 8.3 AP → §6 guardrail stop** (`runs/2026-11-29_phase2-yolov10s-subset500_*`). Diagnosis: in PyTorch
+   `.half()` on CUDA, every value of `o2m_box_p3` and `o2o_box_p3` is **NaN** (409600 = 64 DFL channels × 80 × 80) on every test image;
+   all backbone/neck layers stay within 1e-2 relative of FP32. So the P3 box branch overflows in FP16. This concerns only the FP16
+   reference arm (INT8 runs in ORT float32 maths, and its AP is fine: −1.3 / −0.5). Action: Phase 3 for YOLOv10s skips the fp16 family
+   (`phase3 --skip '^fp16$'`, new option); YOLO26s ran without FP16.
+
+### 2026-11-29 (night) · s-size replication (YOLO26s, YOLOv10s), 500 images, INT8 MinMax-512, 3 seeds, emu
+Runs: Phase 0 `…_001019` (26s), `…_001218` (v10s); Phase 2 `runs/2026-11-29_phase2-yolo26s-subset500_003610`,
+`…yolov10s-subset500_001357`; Phase 3 / 3b; margin `runs/2026-11-29_margin-analysis_005354` (nano + s).
+FP32 subset AP: 26s 48.9 / 47.7, v10s 47.3 / 46.4 (NMS / NMS-free).
+
+| | 26s NMS | 26s NMS-free | v10s NMS | v10s NMS-free |
+|---|---|---|---|---|
+| ΔAP | −2.93 | −3.01 | −1.31 | −0.52 |
+| Δlogit FP32 top-1 (per GT mean) | −0.28 | −1.75 | −0.16 | −0.69 |
+| median shift, confident TPs | −0.08 | −0.56 | −0.06 | −0.20 |
+| objects lost @FP32 thr. (Phase 3) | 2.9% | 6.5% | 2.3% | 3.2% |
+| ΔF1 @FP32 thr. | −0.020 | −0.023 | −0.005 | −0.006 |
+| τ top-10 | 0.35 | 0.51 | 0.52 | 0.66 |
+| ΔF1 label-free alignment | −0.018 | −0.018 | −0.004 | −0.005 |
+
+**Reading (s vs nano):**
+- *Generalises:* the one-to-one confidence drop (4.4–6.4× the one-to-many drop, both models) and its head-selectivity on confident TPs,
+  much stronger on YOLO26 (−0.56 vs −0.08) than on YOLOv10 (−0.20 vs −0.06). P3 stays unsupported (NMS-free top-10 more stable).
+- *Partly generalises:* the P5 operating-point penalty on YOLO26. YOLO26s loses 2.2× more objects with the NMS-free head (6.5% vs 2.9%,
+  margin definition 8.2% vs 3.7%), but its F1 loss at the FP32 threshold is now similar for both heads (−0.023 vs −0.020): the NMS head
+  also loses F1 at s size. YOLOv10s, like YOLOv10n, shows no meaningful penalty.
+- Label-free alignment has little to recover at s size (F1 penalties are small).
