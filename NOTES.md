@@ -414,3 +414,26 @@ Command: `bash scripts/run_small_models.sh <log>` (then a manual continuation, s
    all backbone/neck layers stay within 1e-2 relative of FP32. So the P3 box branch overflows in FP16. This concerns only the FP16
    reference arm (INT8 runs in ORT float32 maths, and its AP is fine: −1.3 / −0.5). Action: Phase 3 for YOLOv10s skips the fp16 family
    (`phase3 --skip '^fp16$'`, new option); YOLO26s ran without FP16.
+
+### 2026-11-29 (night) · s-size replication (YOLO26s, YOLOv10s), 500 images, INT8 MinMax-512, 3 seeds, emu
+Runs: Phase 0 `…_001019` (26s), `…_001218` (v10s); Phase 2 `runs/2026-11-29_phase2-yolo26s-subset500_003610`,
+`…yolov10s-subset500_001357`; Phase 3 / 3b; margin `runs/2026-11-29_margin-analysis_005354` (nano + s).
+FP32 subset AP: 26s 48.9 / 47.7, v10s 47.3 / 46.4 (NMS / NMS-free).
+
+| | 26s NMS | 26s NMS-free | v10s NMS | v10s NMS-free |
+|---|---|---|---|---|
+| ΔAP | −2.93 | −3.01 | −1.31 | −0.52 |
+| Δlogit FP32 top-1 (per GT mean) | −0.28 | −1.75 | −0.16 | −0.69 |
+| median shift, confident TPs | −0.08 | −0.56 | −0.06 | −0.20 |
+| objects lost @FP32 thr. (Phase 3) | 2.9% | 6.5% | 2.3% | 3.2% |
+| ΔF1 @FP32 thr. | −0.020 | −0.023 | −0.005 | −0.006 |
+| τ top-10 | 0.35 | 0.51 | 0.52 | 0.66 |
+| ΔF1 label-free alignment | −0.018 | −0.018 | −0.004 | −0.005 |
+
+**Reading (s vs nano):**
+- *Generalises:* the one-to-one confidence drop (4.4–6.4× the one-to-many drop, both models) and its head-selectivity on confident TPs,
+  much stronger on YOLO26 (−0.56 vs −0.08) than on YOLOv10 (−0.20 vs −0.06). P3 stays unsupported (NMS-free top-10 more stable).
+- *Partly generalises:* the P5 operating-point penalty on YOLO26. YOLO26s loses 2.2× more objects with the NMS-free head (6.5% vs 2.9%,
+  margin definition 8.2% vs 3.7%), but its F1 loss at the FP32 threshold is now similar for both heads (−0.023 vs −0.020): the NMS head
+  also loses F1 at s size. YOLOv10s, like YOLOv10n, shows no meaningful penalty.
+- Label-free alignment has little to recover at s size (F1 penalties are small).

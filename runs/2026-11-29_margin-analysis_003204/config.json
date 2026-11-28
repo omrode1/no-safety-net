@@ -1,0 +1,14 @@
+{
+  "analysis": "margin x shift (P5 follow-up)",
+  "sources": [
+    "2026-11-28_phase2-yolo26n-subset500_172623",
+    "2026-11-28_phase2-yolov10n-subset500_190724"
+  ],
+  "bootstrap": 1000,
+  "split": "A even (threshold), B odd (evaluate)",
+  "git": {
+    "commit": "74847b2d7892954b96694136ed35842854294ccc",
+    "branch": "exp/small-models",
+    "dirty": true
+  }
+}

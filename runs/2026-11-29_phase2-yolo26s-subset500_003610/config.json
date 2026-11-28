@@ -1,0 +1,34 @@
+{
+  "phase": 2,
+  "weights": "yolo26s.pt",
+  "split": "subset500",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "exec": [
+    "emu"
+  ],
+  "method": "minmax",
+  "n_calib": 512,
+  "act": "s8",
+  "out_float": false,
+  "per_tensor": false,
+  "weight_bits": 8,
+  "keep_float": null,
+  "kf_tag": null,
+  "no_fp16": true,
+  "k": 300,
+  "imgsz": 640,
+  "letterbox": "square",
+  "conf": 0.001,
+  "iou_nms": 0.7,
+  "max_det": 300,
+  "reference": "fp32",
+  "git": {
+    "commit": "2e1d79c2d1d9ab6bab73b0d3357646250e6f8fa4",
+    "branch": "exp/small-models",
+    "dirty": true
+  }
+}

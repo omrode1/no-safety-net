@@ -1,0 +1,19 @@
+{
+  "phase": "3b",
+  "source": "runs\\2026-11-29_phase2-yolov10s-subset500_001357",
+  "bootstrap": 1000,
+  "families": {
+    "int8_minmax_n512_s8_emu": [
+      "int8_minmax_n512_s8_s0_emu",
+      "int8_minmax_n512_s8_s1_emu",
+      "int8_minmax_n512_s8_s2_emu"
+    ]
+  },
+  "min_pairs_per_class": 30,
+  "split": "A = even positions (fit/threshold), B = odd positions (evaluate)",
+  "git": {
+    "commit": "2e1d79c2d1d9ab6bab73b0d3357646250e6f8fa4",
+    "branch": "exp/small-models",
+    "dirty": true
+  }
+}
