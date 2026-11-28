@@ -28,7 +28,9 @@ INK, INK2, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 def dose_label(fam: str) -> str:
     n = re.search(r"_n(\d+)_", fam).group(1)
     w = re.search(r"_w(\d+)_", fam)
-    return f"MinMax-{n}" + (" per-tensor" if "_pt" in fam else "") + (f" W{w.group(1)}A8" if w else "")
+    kf = re.search(r"_kf([a-z0-9]+)_", fam)
+    return (f"MinMax-{n}" + (" per-tensor" if "_pt" in fam else "") + (f" W{w.group(1)}A8" if w else "")
+            + (f" keep-FP32 {kf.group(1)}" if kf else ""))
 
 
 def collect() -> list[dict]:

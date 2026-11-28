@@ -62,8 +62,12 @@ def float_outputs(src: Path, dst: Path) -> None:
 
 
 def quantize(fp32_onnx: Path, out: Path, seed: int = 0, n_calib: int = 512, method: str = "minmax",
-             per_channel: bool = True, act: str = "s8", out_float: bool = False) -> dict:
-    """Build an INT8 QDQ model. Writes `out` and `out`.json (the full recipe). Returns the recipe."""
+             per_channel: bool = True, act: str = "s8", out_float: bool = False, keep_float: str | None = None) -> dict:
+    """Build an INT8 QDQ model. Writes `out` and `out`.json (the full recipe). Returns the recipe.
+
+    keep_float: regex on node names; matching nodes are excluded from quantization (mixed precision), e.g.
+    r"^/one2one_cv3[.]" keeps the one-to-one class branch in FP32 (cls-branch experiment, NOTES 2026-11-28).
+    """
     from onnxruntime.quantization import (CalibrationDataReader, CalibrationMethod, QuantFormat, QuantType,
                                           quantize_static)
 
@@ -78,8 +82,19 @@ def quantize(fp32_onnx: Path, out: Path, seed: int = 0, n_calib: int = 512, meth
             return None if n is None else {"images": load_image(CALIB_IMAGES / n)[0]}
 
     pre = preprocess(fp32_onnx)
+    exclude: list[str] = []
+    if keep_float:
+        import re
+
+        import onnx
+
+        rx = re.compile(keep_float)
+        exclude = [n.name for n in onnx.load(str(pre)).graph.node if rx.search(n.name)]
+        if not exclude:
+            raise ValueError(f"keep_float {keep_float!r} matched no node in {pre.name}")
     target = out.with_name(out.stem + "_qout.onnx") if out_float else out
     quantize_static(str(pre), str(target), Reader(), quant_format=QuantFormat.QDQ, per_channel=per_channel,
+                    nodes_to_exclude=exclude,
                     activation_type={"s8": QuantType.QInt8, "u8": QuantType.QUInt8}[act],
                     weight_type=QuantType.QInt8, op_types_to_quantize=["Conv", "Gemm", "MatMul"],
                     calibrate_method=getattr(CalibrationMethod, METHODS[method]))
@@ -89,6 +104,7 @@ def quantize(fp32_onnx: Path, out: Path, seed: int = 0, n_calib: int = 512, meth
     recipe = {"source": fp32_onnx.name, "seed": seed, "n_calib": n_calib, "method": method,
               "per_channel": per_channel, "activations": act, "weights": "s8", "format": "QDQ",
               "ops": ["Conv", "Gemm", "MatMul"], "out_float": out_float,
+              "keep_float": keep_float, "n_nodes_kept_float": len(exclude),
               "calib_sha1": hashlib.sha1("\n".join(names).encode()).hexdigest()}
     Path(str(out) + ".json").write_text(json.dumps(recipe, indent=2))
     return recipe
