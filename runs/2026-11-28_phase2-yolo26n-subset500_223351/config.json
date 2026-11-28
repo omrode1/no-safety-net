@@ -1,0 +1,32 @@
+{
+  "phase": 2,
+  "weights": "yolo26n.pt",
+  "split": "subset500",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "exec": [
+    "emu"
+  ],
+  "method": "minmax",
+  "n_calib": 512,
+  "act": "s8",
+  "out_float": false,
+  "per_tensor": false,
+  "weight_bits": 7,
+  "no_fp16": true,
+  "k": 300,
+  "imgsz": 640,
+  "letterbox": "square",
+  "conf": 0.001,
+  "iou_nms": 0.7,
+  "max_det": 300,
+  "reference": "fp32",
+  "git": {
+    "commit": "91d6265a678ea4b159a16baddf193ebc6b6b0230",
+    "branch": "exp/weight-bits",
+    "dirty": true
+  }
+}

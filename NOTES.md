@@ -293,3 +293,35 @@ YOLOv10n MinMax-512 (`…_190724`) → `runs/2026-11-28_phase3b-*` (summary.md e
    deployment time. (A 60-image smoke test had suggested no recovery: noise.)
 - Bug caught by the self-check: isotonic `predict` clamped outside the fitted range, which changed scores even for an identity
   map; now it continues with slope 1. `phase3.load_dump` now also loads detection anchor indices.
+
+### 2026-11-28 · Weight-precision dose (Part B): matched-damage test of P5 · YOLOv10n shows no penalty
+Commands: probe (scratch, 100 imgs, seed 0) then `bash scripts/run_weightbits_ladder.sh <log>` → 7- and 6-bit weights (per-channel
+symmetric, `src/weightbits.py`) + INT8 activations, MinMax-512, 3 seeds, emu, both models; `python -m src.dose`
+→ `runs/2026-11-28_dose-response_225838/`.
+Probe ΔAP (NMS / NMS-free): YOLOv10n W6 −3.1/−3.8, W5 −16.0/−17.7, W4 −36.0/−36.1; YOLO26n W6 −5.4/−7.3, W5 −12.9/−14.7,
+W4 −39.1/−39.4. W5/W4 collapse both models (beyond the §6 10-AP line, cause known: crude weights), so they were left out of the ladder.
+
+| model | setting | damage (mean ΔAP) | ΔF1 NMS / NMS-free | objects lost NMS / NMS-free | penalty |
+|---|---|---|---|---|---|
+| YOLOv10n | W7A8 | −1.33 | −0.027 / −0.032 | 6.0% / 7.0% | +1.0 pp |
+| YOLOv10n | **W6A8** | **−3.25** | **−0.040 / −0.040** | **7.0% / 7.4%** | **+0.4 pp** |
+| YOLO26n | W7A8 | −4.45 | −0.013 / −0.048 | 5.3% / 10.5% | +5.1 pp |
+| YOLO26n | W6A8 | −6.57 | −0.032 / −0.066 | 7.7% / 12.5% | +4.7 pp |
+| *YOLO26n (for comparison)* | *MinMax-1024 / -512* | *−3.34 / −3.75* | *−0.016/−0.029 ; −0.006/−0.031* | *3.4/7.5 ; 2.9/8.1* | *+4.1 / +5.2 pp* |
+
+**Result (negative for the dose hypothesis).** At matched INT8 damage (YOLOv10n W6A8 −3.25 vs YOLO26n −3.3 to −3.75), YOLOv10n's
+two heads lose the same F1 and nearly the same share of objects (+0.4 pp), while YOLO26n's NMS-free head loses 4–5 pp more.
+"YOLOv10n shows no P5 only because its dose was too low" is **ruled out**. The operating-point penalty is **specific to YOLO26n**,
+not a property of NMS-free heads in general. On YOLO26n the penalty stays at +4.7 to +6.8 pp across all settings from −3.6 to −6.6
+(it plateaus rather than growing further).
+
+**Where the claim stands (both paired models, 500 images):**
+- Holds on both: P1 (no extra box damage); revised P2 (the one-to-one head's class logits drop 3.5–5× more, threshold-free;
+  duplicates do not leak).
+- Not supported: P2 as written (Dupe rises), P3 (artifact of set size), P4 (survivors stay calibrated).
+- Model-specific: P5 (YOLO26n yes, robust and recoverable by about half with label-free alignment; YOLOv10n no, even at matched damage).
+- §5 decision rule: not met. The brief's headline claim does not hold as written. A narrower mechanism claim does.
+
+**Open question:** why does the same kind of logit drop cost YOLO26n objects but not YOLOv10n? Hypothesis to test next on existing
+dumps: FP32 score margin of true positives above the operating threshold (YOLO26n TPs closer to the threshold) relative to the size of
+the INT8 logit drop.

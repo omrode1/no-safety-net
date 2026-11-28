@@ -1,0 +1,22 @@
+{
+  "source": "fp32_w7.onnx",
+  "seed": 1,
+  "n_calib": 512,
+  "method": "minmax",
+  "per_channel": true,
+  "activations": "s8",
+  "weights": "s8",
+  "format": "QDQ",
+  "ops": [
+    "Conv",
+    "Gemm",
+    "MatMul"
+  ],
+  "out_float": false,
+  "calib_sha1": "0cf7cfe2d684706bc7c4f77509110527dbda4bd7",
+  "weight_bits": {
+    "weight_bits": 7,
+    "tensors_rounded": 126,
+    "max_abs_change": 0.22746102511882782
+  }
+}
