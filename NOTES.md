@@ -497,3 +497,18 @@ to +0.7 pp. (The per-GT mean Δlogit stays large, −1.39, driven by low-confide
 `python -m src.figures` → `runs/2026-11-29_figures-headline_053349/` (headline.png + headline.md table). Earlier iterations `…_053315`,
 `…_053330` kept (layout and caption fixes only). Objects lost at the FP32 threshold per head with 95% CIs, plus the confident-TP logit shift,
 for 8 settings (YOLO26n/s, YOLOv10n/s, NNCF, FP32-branch fix). Linked from RESULTS.md.
+
+### 2026-11-29 05:57 · Head outputs in FP32 vs whole branch in FP32: the bias comes from inside the branch
+Runs: `runs/2026-11-29_phase2-yolo26n-subset500_0535*`, `…yolov10n-subset500_0545*` (`--out-float`: Q/DQ removed from the 12 raw head outputs only),
+Phase 3/3b, margin `runs/2026-11-29_margin-analysis_055643`.
+
+| YOLO26n | ΔF1 @FP32 thr. NMS / NMS-free | objects lost (Phase 3) | median shift, confident NMS-free TPs |
+|---|---|---|---|
+| plain INT8 | −0.006 / −0.031 | 2.9% / 8.1% | −0.66 |
+| head outputs FP32 | −0.007 / −0.023 | 3.0% / 6.6% | −0.67 |
+| whole o2o cls branch FP32 | −0.006 / −0.006 | 2.9% / 3.4% | −0.13 |
+YOLOv10n with head outputs FP32: ΔAP −1.39 / −1.74, objects lost 3.8% / 4.9%, shift −0.27 (≈ unchanged).
+**Reading.** The systematic downward shift of the one-to-one class logits is created **inside the branch's convolutions**, not by rounding
+the final logits: removing the output Q/DQ leaves the shift unchanged (−0.67) and only removes some rounding noise (about ¼ of the object loss).
+Consequence for practice and for prior work: keeping Sigmoid or the head outputs in higher precision (cf. Ultralytics PR #25020) cannot remove
+this; keeping the branch's convs in FP32 does.

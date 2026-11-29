@@ -41,7 +41,7 @@ def label(src: Path) -> str:
         return f"{model} NNCF+OpenVINO ({n} calib)"
     if "_nncf_" in fam:
         return f"{model} NNCF ({n} calib)"
-    return f"{model} {base}" + (f" keep-FP32 {kf.group(1)}" if kf else "")
+    return f"{model} {base}" + (f" keep-FP32 {kf.group(1)}" if kf else "") + (" head-outputs-FP32" if "_fout_" in fam else "")
 
 
 def rec(d, gt):
