@@ -1,0 +1,17 @@
+{
+  "analysis": "margin x shift (P5 follow-up)",
+  "sources": [
+    "2026-11-28_phase2-yolo26n-subset500_172623",
+    "2026-11-28_phase2-yolov10n-subset500_190724",
+    "2026-11-28_phase2-yolo26n-subset500_232530",
+    "2026-11-29_phase2-yolo26n-subset500_053521",
+    "2026-11-29_phase2-yolov10n-subset500_054540"
+  ],
+  "bootstrap": 1000,
+  "split": "A even (threshold), B odd (evaluate)",
+  "git": {
+    "commit": "90be2753da024e3fd947ae4a7535dbad3d227404",
+    "branch": "exp/out-float",
+    "dirty": true
+  }
+}
