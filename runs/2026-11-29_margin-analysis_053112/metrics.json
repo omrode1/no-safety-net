@@ -1,0 +1,160 @@
+{
+  "results": [
+    {
+      "label": "yolo26s MinMax-512",
+      "source": "2026-11-29_phase2-yolo26s-subset500_003610",
+      "configs": [
+        "int8_minmax_n512_s8_s0_emu",
+        "int8_minmax_n512_s8_s1_emu",
+        "int8_minmax_n512_s8_s2_emu"
+      ],
+      "o2m": {
+        "threshold": 0.29,
+        "n_tp": 1135,
+        "tp_missing_anchor": 0,
+        "margin_median": 2.070236390505232,
+        "shift_median": -0.07605237392652642,
+        "shift_mean": {
+          "est": -0.23295189628587248,
+          "lo": -0.3092816978548249,
+          "hi": -0.16655568723445524
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.1013215859030837,
+          "lo": 0.08209489172773984,
+          "hi": 0.12249799839871897
+        },
+        "frac_margin_lt_1": {
+          "est": 0.22555066079295155,
+          "lo": 0.19714377803968042,
+          "hi": 0.2559811834157563
+        },
+        "predicted_loss": {
+          "est": 0.07694566813509544,
+          "lo": 0.06321695793082606,
+          "hi": 0.09267771314702829
+        },
+        "predicted_loss_independent": 0.06301590690032151,
+        "observed_lost_gt_frac": 0.03698937088754698
+      },
+      "o2o": {
+        "threshold": 0.25,
+        "n_tp": 1117,
+        "tp_missing_anchor": 0,
+        "margin_median": 2.3226391064407,
+        "shift_median": -0.5616613994649304,
+        "shift_mean": {
+          "est": -2.0254967041831833,
+          "lo": -2.35256109715459,
+          "hi": -1.7376711522189512
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.09937332139659803,
+          "lo": 0.07933477737861079,
+          "hi": 0.12088133640552995
+        },
+        "frac_margin_lt_1": {
+          "est": 0.20322291853178157,
+          "lo": 0.1733287439186911,
+          "hi": 0.2311390701596759
+        },
+        "predicted_loss": {
+          "est": 0.18412414204715008,
+          "lo": 0.16435215358954952,
+          "hi": 0.20570040240662604
+        },
+        "predicted_loss_independent": 0.1968532756693909,
+        "observed_lost_gt_frac": 0.0821257702128426
+      }
+    },
+    {
+      "label": "yolo26s MinMax-512 keep-FP32 o2ocls",
+      "source": "2026-11-29_phase2-yolo26s-subset500_051342",
+      "configs": [
+        "int8_minmax_n512_s8_kfo2ocls_s0_emu",
+        "int8_minmax_n512_s8_kfo2ocls_s1_emu",
+        "int8_minmax_n512_s8_kfo2ocls_s2_emu"
+      ],
+      "o2m": {
+        "threshold": 0.29,
+        "n_tp": 1135,
+        "tp_missing_anchor": 0,
+        "margin_median": 2.070236390505232,
+        "shift_median": -0.07605237392652642,
+        "shift_mean": {
+          "est": -0.23295189628587248,
+          "lo": -0.3092816978548249,
+          "hi": -0.16655568723445524
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.1013215859030837,
+          "lo": 0.08209489172773984,
+          "hi": 0.12249799839871897
+        },
+        "frac_margin_lt_1": {
+          "est": 0.22555066079295155,
+          "lo": 0.19714377803968042,
+          "hi": 0.2559811834157563
+        },
+        "predicted_loss": {
+          "est": 0.07694566813509544,
+          "lo": 0.06321695793082606,
+          "hi": 0.09267771314702829
+        },
+        "predicted_loss_independent": 0.06301590690032151,
+        "observed_lost_gt_frac": 0.03698937088754698
+      },
+      "o2o": {
+        "threshold": 0.25,
+        "n_tp": 1117,
+        "tp_missing_anchor": 0,
+        "margin_median": 2.3226391064407,
+        "shift_median": -0.06812111853173386,
+        "shift_mean": {
+          "est": -1.6052876514166292,
+          "lo": -1.9168608464943755,
+          "hi": -1.3221100217250092
+        },
+        "frac_margin_lt_0p5": {
+          "est": 0.09937332139659803,
+          "lo": 0.07933477737861079,
+          "hi": 0.12088133640552995
+        },
+        "frac_margin_lt_1": {
+          "est": 0.20322291853178157,
+          "lo": 0.1733287439186911,
+          "hi": 0.2311390701596759
+        },
+        "predicted_loss": {
+          "est": 0.14891077290361085,
+          "lo": 0.1304312623210069,
+          "hi": 0.1682003137518255
+        },
+        "predicted_loss_independent": 0.1315632341072174,
+        "observed_lost_gt_frac": 0.04759749894808002
+      }
+    }
+  ],
+  "swaps": {
+    "o2m": {
+      "yolo26s MinMax-512": {
+        "yolo26s MinMax-512": 0.06301590690032151,
+        "yolo26s MinMax-512 keep-FP32 o2ocls": 0.06301590690032151
+      },
+      "yolo26s MinMax-512 keep-FP32 o2ocls": {
+        "yolo26s MinMax-512": 0.06301590690032151,
+        "yolo26s MinMax-512 keep-FP32 o2ocls": 0.06301590690032151
+      }
+    },
+    "o2o": {
+      "yolo26s MinMax-512": {
+        "yolo26s MinMax-512": 0.1968532756693909,
+        "yolo26s MinMax-512 keep-FP32 o2ocls": 0.13156323410721743
+      },
+      "yolo26s MinMax-512 keep-FP32 o2ocls": {
+        "yolo26s MinMax-512": 0.1968532756693909,
+        "yolo26s MinMax-512 keep-FP32 o2ocls": 0.13156323410721743
+      }
+    }
+  }
+}

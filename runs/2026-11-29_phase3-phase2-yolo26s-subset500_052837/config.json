@@ -1,0 +1,22 @@
+{
+  "phase": 3,
+  "source": "runs\\2026-11-29_phase2-yolo26s-subset500_051342",
+  "bootstrap": 1000,
+  "drift_min_score": 0.1,
+  "gap_iou": 0.5,
+  "kendall_k": 100,
+  "jaccard_k": [
+    10,
+    100
+  ],
+  "threshold": "F1-optimal for FP32 on split A (even positions)",
+  "eval_split": "B (odd positions)",
+  "ece_bins": 25,
+  "match_iou": 0.5,
+  "laece_match_iou": "> 0",
+  "git": {
+    "commit": "f4a99099b8702cb14806d00d1f12e99d369a9edf",
+    "branch": "exp/cls-branch-s",
+    "dirty": true
+  }
+}

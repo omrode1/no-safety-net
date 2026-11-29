@@ -480,3 +480,15 @@ Margin: `runs/2026-11-29_margin-analysis_050907`. Summary table in RESULTS.md.
 - **Incidents:** first NNCF step failed with exit 0xC0000142 (STATUS_DLL_INIT_FAILED: Windows could not start the worker during a
   low-memory moment); the run was retried as a new run. The memory stop again left the original script alive, so it ran in parallel with
   the resume job. The duplicates are identical, all are kept (§6), and the analysis uses the first complete run of each.
+
+### 2026-11-29 (night) · The FP32-branch fix generalises to YOLO26s
+Run `runs/2026-11-29_phase2-yolo26s-subset500_051342` (`--keep-float '^/one2one_cv3[.]'`), Phase 3/3b, margin `runs/2026-11-29_margin-analysis_05*`.
+The first attempt (`…_051112`, empty) was stopped for low memory at start-up. Cause found: every Phase 2 worker imported `src.rawhead` → Ultralytics
+→ PyTorch, matplotlib, pandas, even when the ONNX existed; now imported only for an export.
+
+| YOLO26s | ΔAP NMS / NMS-free | ΔF1 @FP32 thr. | objects lost | median shift, confident NMS-free TPs |
+|---|---|---|---|---|
+| plain INT8 | −2.93 / −3.01 | −0.020 / −0.023 | 2.9% / 6.5% | −0.56 |
+| o2o cls in FP32 | −2.93 / −2.07 | −0.020 / −0.012 | 2.9% / 3.6% [2.7, 4.5] | −0.07 (NMS: −0.08) |
+Same as nano: the head-selective shift disappears, and the NMS-free head ends up better than the NMS head on ΔAP and ΔF1; the extra object loss goes from +3.6
+to +0.7 pp. (The per-GT mean Δlogit stays large, −1.39, driven by low-confidence objects, as on nano.)
