@@ -11,6 +11,10 @@ activations, MinMax, 512 train2017 calibration images, 3 seeds), executed as sim
 post-processing in float Python. COCO val2017: 500-image subset for most analyses, full 5000 images for the headline numbers.
 Every Δ is INT8 − FP32 of the same head, paired; 95% CIs by bootstrap over images.
 
+![headline](runs/2026-11-29_figures-headline_053349/headline.png)
+
+_Table version of the figure: [headline.md](runs/2026-11-29_figures-headline_053349/headline.md)._
+
 ## Headline (full val2017, 5000 images)
 | | ΔAP NMS / NMS-free | ΔF1 at FP32-tuned threshold, NMS / NMS-free | objects lost, NMS / NMS-free |
 |---|---|---|---|
