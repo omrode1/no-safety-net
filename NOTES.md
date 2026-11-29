@@ -492,3 +492,8 @@ The first attempt (`…_051112`, empty) was stopped for low memory at start-up. 
 | o2o cls in FP32 | −2.93 / −2.07 | −0.020 / −0.012 | 2.9% / 3.6% [2.7, 4.5] | −0.07 (NMS: −0.08) |
 Same as nano: the head-selective shift disappears, and the NMS-free head ends up better than the NMS head on ΔAP and ΔF1; the extra object loss goes from +3.6
 to +0.7 pp. (The per-GT mean Δlogit stays large, −1.39, driven by low-confidence objects, as on nano.)
+
+### 2026-11-29 05:35 · Headline figure
+`python -m src.figures` → `runs/2026-11-29_figures-headline_053349/` (headline.png + headline.md table). Earlier iterations `…_053315`,
+`…_053330` kept (layout and caption fixes only). Objects lost at the FP32 threshold per head with 95% CIs, plus the confident-TP logit shift,
+for 8 settings (YOLO26n/s, YOLOv10n/s, NNCF, FP32-branch fix). Linked from RESULTS.md.
