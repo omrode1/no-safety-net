@@ -32,7 +32,8 @@ Every Δ is INT8 − FP32 of the same head, paired; 95% CIs by bootstrap over im
 1. **Mechanism (both models):** INT8 lowers the one-to-one head's class confidence far more than the one-to-many head's, without
    extra box damage and without leaking duplicates.
 2. **Cause (located):** quantizing the **one-to-one class branch itself**, which also has the coarsest INT8 steps of any head
-   branch. Keeping only that branch (15 of 126 convs) in FP32 removes YOLO26n's penalty completely and recovers 1.5–1.9 AP.
+   branch. Keeping only that branch (15 of 126 convs) in FP32 removes YOLO26n's penalty completely and recovers 1.5–1.9 AP;
+   on YOLO26s it cuts the extra object loss from +3.6 to +0.7 pp, and the NMS-free head then beats the NMS head on ΔAP and ΔF1.
 3. **Why YOLO26 more than YOLOv10:** not thinner margins (they are equal) but how head-selective the INT8 shift is on confident
    predictions (YOLO26n median −0.66 vs −0.28; YOLOv10n −0.27 vs −0.17).
 4. **Cheap fixes:** (a) keep the one-to-one class branch in FP32 (full recovery); (b) a label-free isotonic INT8→FP32 score map

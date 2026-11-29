@@ -51,11 +51,13 @@ def run_step(run: Path, cfg: dict, name: str) -> None:
     """Worker: one step in a fresh process. Imports heavy modules only here."""
     from src.dump import OrtRunner, OvRunner, TorchFP16Runner, dump, load_candidate_anchors
     from src.quantize import quantize
-    from src.rawhead import export_onnx, load_rawheads
-
     stem = cfg["weights"].replace(".pt", "")
     fp32 = WEIGHTS / f"{stem}_rawheads_fp32.onnx"
     if not fp32.exists():
+        # PyTorch is imported only when an export is needed. Importing it in every step's worker cost several hundred
+        # MB plus a large commit charge per step, and steps kept getting killed for low memory right at start-up (NOTES).
+        from src.rawhead import export_onnx, load_rawheads
+
         export_onnx(load_rawheads(str(WEIGHTS / cfg["weights"])), fp32)
     ids = val_subset(500) if cfg["split"] == "subset500" else all_val_ids()
     dumps, models = run / "dumps", run / "models"
