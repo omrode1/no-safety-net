@@ -512,3 +512,15 @@ YOLOv10n with head outputs FP32: ΔAP −1.39 / −1.74, objects lost 3.8% / 4.9
 the final logits: removing the output Q/DQ leaves the shift unchanged (−0.67) and only removes some rounding noise (about ¼ of the object loss).
 Consequence for practice and for prior work: keeping Sigmoid or the head outputs in higher precision (cf. Ultralytics PR #25020) cannot remove
 this; keeping the branch's convs in FP32 does.
+
+### 2026-11-29 06:00 · Overnight index (23:20 → 06:00), for the morning gist
+Merged under Om's overnight approval, all with green CI: #17 cls-branch, #18 s-size, #19 full val, #20 second toolchain + RESULTS.md,
+#21 fix on YOLO26s, #22 headline figure, #23 head-outputs ablation (tags: cls-branch, small-models, full-val, toolchains, cls-branch-s,
+headline-figure, out-float). Issue #6 (P5) closed with cause + fix, then updated with the full-val correction for YOLOv10n.
+**Start here:** RESULTS.md (one-page verdict) and runs/2026-11-29_figures-headline_053349/headline.png.
+Problems met and handled (details in the entries above): repeated low-memory stops (script survives and duplicates runs; resumed each
+time, duplicates identical and kept), a GT-cache memory bug in the new streaming Phase 3 (fixed, measured), a wrong "450 MB" claim (corrected),
+YOLO26s Phase 0 tolerance (fp32 accumulation; accepted), YOLOv10s FP16 NaN (guardrail; FP16 arm skipped), OpenVINO toolchain breaking the
+one-to-many box branch (guardrail; logged as toolchain-specific), numpy 2.5.4 → 2.4.6 via nncf (results verified unchanged).
+Disk: runs/ 29 GB locally (dumps are gitignored), 205 GB free.
+Not done: Percentile/Entropy calibrators (need a streaming histogram calibrator), RF-DETR appendix, full-val for the s-size models.
