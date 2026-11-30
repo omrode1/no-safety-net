@@ -41,12 +41,15 @@ _Table version of the figure: [headline.md](runs/2026-11-29_figures-headline_053
    on YOLO26s it cuts the extra object loss from +3.6 to +0.7 pp, and the NMS-free head then beats the NMS head on ΔAP and ΔF1.
 3. **Why YOLO26 more than YOLOv10:** not thinner margins (they are equal) but how head-selective the INT8 shift is on confident
    predictions (YOLO26n median −0.66 vs −0.28; YOLOv10n −0.27 vs −0.17).
-4. **Cheap fixes:** (a) keep the one-to-one class branch in FP32 (full recovery); (b) a label-free isotonic INT8→FP32 score map
-   fitted on unlabeled images recovers about half, as much as re-tuning the threshold with labels.
+4. **Cheap fixes:** (a) keep the one-to-one class branch in FP32 (full recovery); (b) keep only the head's output convs in float, as
+   Ultralytics already does for TensorRT (3 convs on YOLO26n: objects lost 8.1% → 4.2%, ≈80% of the penalty; no effect on YOLOv10n);
+   (c) a label-free isotonic INT8→FP32 score map fitted on unlabeled images recovers about half, as much as re-tuning the threshold with labels.
+5. **RF-DETR nano (no paired head):** INT8 costs −3.7 AP and 6.2% of objects, but threshold re-tuning recovers nothing and its
+   confidence shift is small (−0.17): accuracy damage, not the YOLO26-style operating-point penalty.
 
 ## Limits
 Nano and s models only; COCO only; one main toolchain (second-toolchain check: see below); MinMax calibration (Percentile/Entropy
-did not fit in this laptop's RAM); RF-DETR not run.
+did not fit in this laptop's RAM); RF-DETR nano only, without a paired control.
 
 ## Second toolchain (NNCF / OpenVINO), 500-image subset, 512 calibration images, 3 seeds
 | | ΔAP NMS / NMS-free | ΔF1 @ FP32 thr. | objects lost | Δlogit FP32 top-1 | median shift, confident TPs |

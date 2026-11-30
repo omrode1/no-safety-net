@@ -1,0 +1,22 @@
+{
+  "phase": 3,
+  "source": "runs\\2026-11-30_phase2-yolov10n-subset500_133049",
+  "bootstrap": 1000,
+  "drift_min_score": 0.1,
+  "gap_iou": 0.5,
+  "kendall_k": 100,
+  "jaccard_k": [
+    10,
+    100
+  ],
+  "threshold": "F1-optimal for FP32 on split A (even positions)",
+  "eval_split": "B (odd positions)",
+  "ece_bins": 25,
+  "match_iou": 0.5,
+  "laece_match_iou": "> 0",
+  "git": {
+    "commit": "f7dffcde1d154ee61f89ab709abf3c0477fe92b8",
+    "branch": "exp/fullval-s",
+    "dirty": true
+  }
+}
