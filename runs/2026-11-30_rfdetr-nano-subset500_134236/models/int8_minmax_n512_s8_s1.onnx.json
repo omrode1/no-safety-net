@@ -1,0 +1,16 @@
+{
+  "source": "rfdetr_nano_fp32.onnx",
+  "seed": 1,
+  "n_calib": 512,
+  "method": "minmax",
+  "per_channel": true,
+  "activations": "s8",
+  "weights": "s8",
+  "format": "QDQ",
+  "ops": [
+    "Conv",
+    "Gemm",
+    "MatMul"
+  ],
+  "calib_sha1": "0cf7cfe2d684706bc7c4f77509110527dbda4bd7"
+}
