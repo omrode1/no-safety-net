@@ -1,6 +1,6 @@
 # INT8 Quantization Hits the One-to-One Head: A Paired Study of NMS-Free Detectors
 
-*Draft v0.3, 2026-11-30. Internal; numbers link to run directories in this repository. Do not describe this work as "first" or
+*Draft v0.4, 2026-11-30. Internal; numbers link to run directories in this repository. Do not describe this work as "first" or
 "novel" (see START_HERE §6 and the §8 re-check in NOTES.md).*
 
 ## Abstract
@@ -55,10 +55,10 @@ Headline numbers use all 5000 val images; mechanism analyses use a fixed 500-ima
 
 ## 3. Results
 
-![Objects lost per head and the head-selective confidence shift across settings](../runs/2026-11-29_figures-headline_053349/headline.png)
+![Objects lost per head and the head-selective confidence shift across settings](../runs/2026-11-30_figures-headline_191102/headline.png)
 
 *Figure 1. Left: objects detected by FP32 but missed by INT8 at the FP32-tuned threshold, per head (95% CI). Right: median INT8
-logit shift of confident FP32 true positives. Table version: `runs/2026-11-29_figures-headline_053349/headline.md`.*
+logit shift of confident FP32 true positives. Table version: `runs/2026-11-30_figures-headline_191102/headline.md`.*
 
 ### 3.1 Headline: a deployment loss that AP hides (full val2017)
 
@@ -66,10 +66,13 @@ logit shift of confident FP32 true positives. Table version: `runs/2026-11-29_fi
 |---|---|---|---|
 | YOLO26n | −2.29 / −3.96 | −0.014 [−0.017, −0.011] / −0.040 [−0.044, −0.036] | 3.5% [3.2, 3.7] / 8.4% [7.9, 8.8] |
 | YOLOv10n | −1.35 / −1.71 | −0.010 [−0.012, −0.007] / −0.016 [−0.019, −0.013] | 3.4% [3.1, 3.6] / 4.8% [4.5, 5.0] |
+| YOLO26s | −2.48 / −3.01 | −0.014 [−0.016, −0.011] / −0.021 [−0.024, −0.017] | 2.8% [2.6, 3.0] / 6.7% [6.4, 7.1] |
+| YOLOv10s | −0.79 / −0.92 | −0.005 [−0.007, −0.003] / −0.008 [−0.010, −0.005] | 2.3% [2.1, 2.4] / 3.4% [3.2, 3.6] |
 
 On YOLO26n the NMS-free head loses 2.4× the objects and 2.9× the F1 of the NMS head, while its AP loss is 1.7× larger. Under NNCF the
 gap in AP disappears entirely (ΔAP −2.33 / −2.11, NMS-free *better*), yet the NMS-free head still loses 3× the objects (1.7% vs 5.2%,
-500 images). YOLOv10n shows the same direction at about a third of the size (+1.4 pp vs +4.9 pp).
+500 images). YOLO26s repeats the pattern (2.4× the objects lost for a 1.2× larger AP loss, +4.0 pp). YOLOv10 shows the same direction at
+about a third of the size (n: +1.4 pp, s: +1.2 pp).
 
 ### 3.2 What changes, and what does not
 
@@ -124,7 +127,7 @@ quantized in our pipeline, keeping Sigmoid in higher precision (as in Ultralytic
 
 1. **Mixed precision for one branch.** Keeping the one-to-one class branch (15 of 126 convolutions in YOLO26n) in FP32 removes the
    penalty on full val (objects lost 3.4% vs 3.5% for the NMS head; ΔAP −2.02, now better than the NMS head's −2.29) and on YOLO26s
-   (extra loss +3.6 → +0.7 pp).
+   full val (extra loss +4.0 → +0.8 pp; ΔAP −2.07 vs the NMS head's −2.48).
 2. **Keep the head's output convolutions in float.** Three convolutions on YOLO26n (or all twelve, matching Ultralytics' TensorRT
    rule) remove about 80% of the extra object loss (§3.4), at almost no INT8 speed cost. Ultralytics' ONNX INT8 export currently
    quantizes them.
