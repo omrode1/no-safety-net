@@ -1,0 +1,35 @@
+{
+  "phase": 2,
+  "weights": "yolov10s.pt",
+  "split": "full",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "exec": [
+    "emu"
+  ],
+  "quantizer": "ort",
+  "method": "minmax",
+  "n_calib": 512,
+  "act": "s8",
+  "out_float": false,
+  "per_tensor": false,
+  "weight_bits": 8,
+  "keep_float": null,
+  "kf_tag": null,
+  "no_fp16": true,
+  "k": 300,
+  "imgsz": 640,
+  "letterbox": "square",
+  "conf": 0.001,
+  "iou_nms": 0.7,
+  "max_det": 300,
+  "reference": "fp32",
+  "git": {
+    "commit": "f7dffcde1d154ee61f89ab709abf3c0477fe92b8",
+    "branch": "exp/fullval-s",
+    "dirty": true
+  }
+}

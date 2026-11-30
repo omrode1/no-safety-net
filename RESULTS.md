@@ -1,6 +1,6 @@
 # Results so far: does INT8 break NMS-free detectors differently?
 
-Status as of 2026-11-29 (morning). Full lab log: [NOTES.md](NOTES.md). Brief: [START_HERE.md](START_HERE.md).
+Status as of 2026-11-30 (evening). Full lab log: [NOTES.md](NOTES.md). Brief: [START_HERE.md](START_HERE.md).
 Do not describe any of this as "first" or "novel" (§6). Practitioner prior work on YOLO26 INT8 confidence compression exists
 (Ultralytics PR #25020, issue #24668) and must be cited; see the §8 re-check in NOTES.
 
@@ -11,9 +11,9 @@ activations, MinMax, 512 train2017 calibration images, 3 seeds), executed as sim
 post-processing in float Python. COCO val2017: 500-image subset for most analyses, full 5000 images for the headline numbers.
 Every Δ is INT8 − FP32 of the same head, paired; 95% CIs by bootstrap over images.
 
-![headline](runs/2026-11-29_figures-headline_053349/headline.png)
+![headline](runs/2026-11-30_figures-headline_191102/headline.png)
 
-_Table version of the figure: [headline.md](runs/2026-11-29_figures-headline_053349/headline.md)._
+_Table version of the figure: [headline.md](runs/2026-11-30_figures-headline_191102/headline.md)._
 
 ## Headline (full val2017, 5000 images)
 | | ΔAP NMS / NMS-free | ΔF1 at FP32-tuned threshold, NMS / NMS-free | objects lost, NMS / NMS-free |
@@ -21,6 +21,9 @@ _Table version of the figure: [headline.md](runs/2026-11-29_figures-headline_053
 | YOLO26n | −2.29 / −3.96 | −0.014 / **−0.040** | 3.5% / **8.4%** |
 | YOLO26n, one-to-one class branch kept FP32 | −2.29 / −2.02 | −0.014 / −0.010 | 3.5% / 3.4% |
 | YOLOv10n | −1.35 / −1.71 | −0.010 / −0.016 | 3.4% / 4.8% |
+| YOLO26s | −2.48 / −3.01 | −0.014 / **−0.021** | 2.8% / **6.7%** |
+| YOLO26s, one-to-one class branch kept FP32 | −2.48 / −2.07 | −0.014 / −0.008 | 2.8% / 3.5% |
+| YOLOv10s | −0.79 / −0.92 | −0.005 / −0.008 | 2.3% / 3.4% |
 
 ## Prediction by prediction
 | | Prediction (brief §1) | Verdict | Evidence |
@@ -29,7 +32,7 @@ _Table version of the figure: [headline.md](runs/2026-11-29_figures-headline_053
 | P2 | Score gap shrinks **and** Dupe error rises | **Half refuted**: duplicates never rise. Revised and supported: the one-to-one head's class logits drop 3.5–6.4× more (nano and s, both models, threshold-free); its top-1 drops while the runner-up stays put | #3 |
 | P3 | Rank agreement lower for NMS-free | **Not supported**: an artefact of unequal set sizes; at equal size NMS-free top-10 is *more* stable | #4 (closed) |
 | P4 | Calibration error grows more for NMS-free | **Not supported**: detections that survive the threshold stay calibrated | #5 (closed) |
-| P5 | Hidden operating-point loss | **Supported on YOLO26** (n: 2.4× objects lost, s: 2.2×), grows with INT8 damage; **small on YOLOv10** (+1.4 pp at full val, ~⅓ of YOLO26n) | #6 |
+| P5 | Hidden operating-point loss | **Supported on YOLO26** (full val; n: 2.4× objects lost, s: 2.4×), grows with INT8 damage; **small on YOLOv10** (full val: n +1.4 pp, s +1.2 pp, ~⅓ of YOLO26) | #6 |
 | §5 | Decision rule (P2 and P3/P4 on both pairs) | **Not met as written** | — |
 
 ## What the data support instead
@@ -38,7 +41,7 @@ _Table version of the figure: [headline.md](runs/2026-11-29_figures-headline_053
 2. **Cause (located):** quantizing the **one-to-one class branch itself**, which also has the coarsest INT8 steps of any head
    branch. The downward bias builds up in the branch's *convolutions*: keeping only the head outputs (final logits) in FP32 leaves the
    shift unchanged and removes only about a quarter of the loss, so keeping Sigmoid/outputs in higher precision is not enough. Keeping only that branch (15 of 126 convs) in FP32 removes YOLO26n's penalty completely and recovers 1.5–1.9 AP;
-   on YOLO26s it cuts the extra object loss from +3.6 to +0.7 pp, and the NMS-free head then beats the NMS head on ΔAP and ΔF1.
+   on YOLO26s (full val) it cuts the extra object loss from +4.0 to +0.8 pp, and the NMS-free head then beats the NMS head on ΔAP and ΔF1.
 3. **Why YOLO26 more than YOLOv10:** not thinner margins (they are equal) but how head-selective the INT8 shift is on confident
    predictions (YOLO26n median −0.66 vs −0.28; YOLOv10n −0.27 vs −0.17).
 4. **Cheap fixes:** (a) keep the one-to-one class branch in FP32 (full recovery); (b) keep only the head's output convs in float, as

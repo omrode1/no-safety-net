@@ -1,0 +1,52 @@
+{
+  "analysis": "headline figure",
+  "settings": [
+    "YOLO26n \u00b7 full val",
+    "YOLO26n \u00b7 full val \u00b7 o2o-cls FP32",
+    "YOLO26n \u00b7 NNCF",
+    "YOLO26s \u00b7 full val",
+    "YOLO26s \u00b7 full val \u00b7 o2o-cls FP32",
+    "YOLOv10n \u00b7 full val",
+    "YOLOv10n \u00b7 NNCF",
+    "YOLOv10s \u00b7 full val"
+  ],
+  "sources": [
+    [
+      "2026-11-29_phase3s-phase2-yolo26n-full_030146",
+      "2026-11-29_margin-analysis_000726"
+    ],
+    [
+      "2026-11-29_phase3s-phase2-yolo26n-full_040023",
+      "2026-11-29_margin-analysis_000726"
+    ],
+    [
+      "2026-11-29_phase3-phase2-yolo26n-subset500_043722",
+      "2026-11-29_margin-analysis_050907"
+    ],
+    [
+      "2026-11-30_phase3s-phase2-yolo26s-full_152230",
+      "2026-11-29_margin-analysis_053112"
+    ],
+    [
+      "2026-11-30_phase3s-phase2-yolo26s-full_170748",
+      "2026-11-29_margin-analysis_053112"
+    ],
+    [
+      "2026-11-29_phase3s-phase2-yolov10n-full_020228",
+      "2026-11-29_margin-analysis_000726"
+    ],
+    [
+      "2026-11-29_phase3-phase2-yolov10n-subset500_043722",
+      "2026-11-29_margin-analysis_050907"
+    ],
+    [
+      "2026-11-30_phase3s-phase2-yolov10s-full_190254",
+      "2026-11-29_margin-analysis_005354"
+    ]
+  ],
+  "git": {
+    "commit": "1c7f9f86763b97ff53ebf4db40d0ef0238bed90d",
+    "branch": "exp/fullval-s-results",
+    "dirty": true
+  }
+}

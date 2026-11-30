@@ -19,15 +19,15 @@ SETTINGS = [
      "2026-11-29_margin-analysis_000726", "yolo26n MinMax-512 keep-FP32 o2ocls"),
     ("YOLO26n · NNCF", "2026-11-29_phase3-phase2-yolo26n-subset500_043722", "int8_minmax_n512_s8_nncf_emu",
      "2026-11-29_margin-analysis_050907", "yolo26n NNCF (512 calib)"),
-    ("YOLO26s", "2026-11-29_phase3-phase2-yolo26s-subset500_005113", "int8_minmax_n512_s8_emu",
+    ("YOLO26s · full val", "2026-11-30_phase3s-phase2-yolo26s-full_152230", "int8_minmax_n512_s8_emu",
      "2026-11-29_margin-analysis_053112", "yolo26s MinMax-512"),
-    ("YOLO26s · o2o-cls FP32", "2026-11-29_phase3-phase2-yolo26s-subset500_052837", "int8_minmax_n512_s8_kfo2ocls_emu",
+    ("YOLO26s · full val · o2o-cls FP32", "2026-11-30_phase3s-phase2-yolo26s-full_170748", "int8_minmax_n512_s8_kfo2ocls_emu",
      "2026-11-29_margin-analysis_053112", "yolo26s MinMax-512 keep-FP32 o2ocls"),
     ("YOLOv10n · full val", "2026-11-29_phase3s-phase2-yolov10n-full_020228", "int8_minmax_n512_s8_emu",
      "2026-11-29_margin-analysis_000726", "yolov10n MinMax-512"),
     ("YOLOv10n · NNCF", "2026-11-29_phase3-phase2-yolov10n-subset500_043722", "int8_minmax_n512_s8_nncf_emu",
      "2026-11-29_margin-analysis_050907", "yolov10n NNCF (512 calib)"),
-    ("YOLOv10s", "2026-11-29_phase3-phase2-yolov10s-subset500_003359", "int8_minmax_n512_s8_emu",
+    ("YOLOv10s · full val", "2026-11-30_phase3s-phase2-yolov10s-full_190254", "int8_minmax_n512_s8_emu",
      "2026-11-29_margin-analysis_005354", "yolov10s MinMax-512"),
 ]
 COLORS = {"o2m": "#257de0", "o2o": "#f47230"}  # validated categorical slots 1-2; orange <3:1 on white -> labels + table

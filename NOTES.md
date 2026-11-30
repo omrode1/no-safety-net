@@ -566,3 +566,20 @@ INT8 (same ORT recipe): ΔAP −3.7 (seeds −3.3/−4.2/−3.7), ΔF1 at FP32 t
 median matched-GT logit shift −0.17. Re-tuning the threshold recovers ~nothing and the optimum stays at 0.37–0.39, so the loss is
 not a confidence shift. The YOLO26 penalty is not a property of one-to-one assignment per se. No guardrail trip: the brief's
 "DETR INT8 collapse" did not happen with Conv/Gemm/MatMul-only QDQ and float Softmax/LayerNorm.
+
+### 2026-11-30 · s-model full val (5000 images) · P5 holds on YOLO26s, small on YOLOv10s, fix holds
+Command: `scripts/queue_detached.sh` part C (phase2 `--split full --exec emu --no-fp16`, MinMax-512, 3 seeds; then `src.phase3_stream`).
+Runs: YOLO26s `runs/2026-11-30_phase2-yolo26s-full_102249` (resumed; FP32 from the first attempt, the partial seed-0 dump moved to
+`dumps_partial/`) → `runs/2026-11-30_phase3s-phase2-yolo26s-full_152230`; YOLO26s o2o-cls FP32 `_153015` → `_170748`;
+YOLOv10s `runs/2026-11-30_phase2-yolov10s-full_171531` → `runs/2026-11-30_phase3s-phase2-yolov10s-full_190254`.
+FP32 AP: YOLO26s 48.49 / 47.72, YOLOv10s 46.65 / 46.03 (NMS / NMS-free).
+
+| full val | ΔAP NMS / NMS-free | ΔF1 @FP32 thr. | objects lost | penalty |
+|---|---|---|---|---|
+| YOLO26s | −2.48 / −3.01 | −0.014 / −0.021 | 2.8% / 6.7% | +4.0 pp |
+| YOLO26s, o2o cls branch FP32 | −2.48 / −2.07 | −0.014 / −0.008 | 2.8% / 3.5% | +0.8 pp |
+| YOLOv10s | −0.79 / −0.92 | −0.005 / −0.008 | 2.3% / 3.4% | +1.2 pp |
+
+**Reading.** Full val confirms the subset (YOLO26s subset: +3.6 pp, fix +0.7 pp). Every headline row now uses all 5000 images except the
+NNCF rows. Headline figure regenerated: `runs/2026-11-30_figures-headline_191102`. Queue timing: ~27 min per INT8 seed for s models,
+~8 min per streamed Phase 3; no RAM-guard waits were logged.
