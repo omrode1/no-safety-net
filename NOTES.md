@@ -524,3 +524,45 @@ YOLO26s Phase 0 tolerance (fp32 accumulation; accepted), YOLOv10s FP16 NaN (guar
 one-to-many box branch (guardrail; logged as toolchain-specific), numpy 2.5.4 → 2.4.6 via nncf (results verified unchanged).
 Disk: runs/ 29 GB locally (dumps are gitignored), 205 GB free.
 Not done: Percentile/Entropy calibrators (need a streaming histogram calibrator), RF-DETR appendix, full-val for the s-size models.
+
+### 2026-11-30 · s-model full val, first attempt · stopped for low memory
+Command: `bash scripts/run_fullval_s.sh fullval_s.log`.
+- YOLO26s FP32 on all 5000 images finished: AP 48.49 / 47.72 (NMS / NMS-free), 18.6 min
+  (`runs/2026-11-30_phase2-yolo26s-full_102249/steps/fp32.json`).
+- During INT8 seed 0, Claude Code stopped the background job because the system was critically low on memory
+  (free RAM was ~1.7 GB with the run going).
+- **My mistake while cleaning up:** I took the two `python.exe` processes (~11 MB, near-zero CPU) for dead orphans and killed
+  them. On this machine they are the venv *launchers*; the real interpreter is a child `python3.12.exe`. Killing them ended the
+  live seed-0 worker. The bash loop then went on to the next setting (`runs/2026-11-30_phase2-yolo26s-full_105931`, FP32 only
+  partly dumped), which I stopped too. Lesson: on Windows venvs, find workers by command line (`Win32_Process`), and kill the
+  `python3.12.exe` child only when it is really idle.
+- State: `..._102249` has FP32 complete; its `dumps/int8_minmax_n512_s8_s0_emu` is a partial dump (no step record), so
+  `--resume` refuses it (§6). To continue: move that folder aside (not delete), then `python -m src.phase2 --resume <dir>`.
+  `..._105931` is abandoned (partial FP32 only).
+
+### 2026-11-30 · Ultralytics' head-output rule vs the one-to-one penalty · most of it, from 3 convs
+Command: `scripts/queue_detached.sh` part A (phase2 `--keep-float <regex> --kf-tag headout|o2oclsout`, MinMax-512, 3 seeds, emu,
+500 images) → Phase 3 (`runs/2026-11-30_phase3-phase2-yolo26n-subset500_130912`, `_131852`; YOLOv10n `_132859`, `_133853`) →
+`runs/2026-11-30_margin-analysis_134117`.
+Why: Ultralytics' TensorRT export and QAT keep the head's *bare output convs* (`cv2/cv3/one2one_*.x.2`) in float; its ONNX INT8 export
+does not. Before proposing a change upstream, test whether that rule fixes the penalty or whether the whole branch must stay float.
+
+| YOLO26n, NMS / NMS-free | ΔAP | ΔF1 @FP32 thr. | objects lost | confident-TP shift (NMS-free) |
+|---|---|---|---|---|
+| all INT8 (2026-11-28) | −3.48 / −4.03 | −0.006 / −0.031 | 2.9% / 8.1% | −0.66 |
+| 12 head output convs float (`headout`) | −3.05 / −3.56 | −0.008 / −0.021 | 3.1% / 4.2% | −0.27 |
+| 3 one-to-one cls output convs float (`o2oclsout`) | −3.48 / −3.70 | −0.006 / −0.021 | 2.9% / 4.2% | −0.27 |
+| whole one-to-one cls branch, 15 convs (2026-11-29) | −3.48 / −2.51 | −0.006 / −0.006 | 2.9% / 3.4% | −0.13 |
+
+YOLOv10n: all INT8 3.9% / 4.5% lost → `headout` 3.7% / 4.4%, `o2oclsout` 3.9% / 4.4%: no penalty before, no harm after.
+**Reading.** Most of the selective downward shift (≈80% of the extra object loss) is created by quantizing the branch's last 1×1 conv;
+the inner convs add the rest. Removing only the output Q/DQ (out-float, 2026-11-29) left 6.6% lost, so it is the conv's quantized
+weights/inputs, not rounding of the output tensor. Ultralytics' existing rule, applied to ONNX, would capture most of the benefit.
+
+### 2026-11-30 · RF-DETR nano appendix · INT8 hurts accuracy, not the operating point
+Command: `python -m src.rfdetr_appendix export --size nano` then `run` (in `.venv-rfdetr`: rfdetr 1.12.1, CPU torch) →
+`runs/2026-11-30_rfdetr-nano-subset500_134236`. FP32 AP 49.0 on the subset (sanity: matches the model card's ~48).
+INT8 (same ORT recipe): ΔAP −3.7 (seeds −3.3/−4.2/−3.7), ΔF1 at FP32 thr. −0.027, at own thr. −0.025, objects lost 6.2% [5.2, 7.3],
+median matched-GT logit shift −0.17. Re-tuning the threshold recovers ~nothing and the optimum stays at 0.37–0.39, so the loss is
+not a confidence shift. The YOLO26 penalty is not a property of one-to-one assignment per se. No guardrail trip: the brief's
+"DETR INT8 collapse" did not happen with Conv/Gemm/MatMul-only QDQ and float Softmax/LayerNorm.

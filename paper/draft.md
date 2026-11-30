@@ -1,6 +1,6 @@
 # INT8 Quantization Hits the One-to-One Head: A Paired Study of NMS-Free Detectors
 
-*Draft v0.2, 2026-11-30. Internal; numbers link to run directories in this repository. Do not describe this work as "first" or
+*Draft v0.3, 2026-11-30. Internal; numbers link to run directories in this repository. Do not describe this work as "first" or
 "novel" (see START_HERE §6 and the §8 re-check in NOTES.md).*
 
 ## Abstract
@@ -108,25 +108,34 @@ The one-to-one class branch has the coarsest INT8 steps of any head branch in bo
 |---|---|---|---|
 | all INT8 | −0.006 / −0.031 | 2.9% / 8.1% | −0.66 |
 | head outputs (final logits) in FP32 | −0.007 / −0.023 | 3.0% / 6.6% | −0.67 |
+| one-to-one class branch's last conv in float (3 convs) | −0.006 / −0.021 | 2.9% / 4.2% | −0.27 |
+| all 12 head output convs in float (Ultralytics' TensorRT rule) | −0.008 / −0.021 | 3.1% / 4.2% | −0.27 |
 | one-to-many class branch in FP32 (control) | −0.007 / −0.031 | 3.1% / 8.1% | −0.66 |
 | **one-to-one class branch in FP32** | −0.006 / **−0.006** | 2.9% / **3.4%** | **−0.13** |
 
 The systematic downward shift is created inside the branch's convolutions. Removing quantization from the final logits leaves it
-unchanged and removes only some rounding noise. Because Sigmoid is never quantized in our pipeline, keeping Sigmoid in higher precision
-(as in Ultralytics PR #25020) would not remove this bias.
+unchanged and removes only some rounding noise. Keeping just the branch's last (1×1) convolution in float, three convolutions in all,
+removes about 80% of the extra object loss (8.1% → 4.2%) and cuts the confident-TP shift from −0.66 to −0.27; the inner convolutions
+account for the rest. Keeping all twelve head output convolutions in float, the rule Ultralytics already applies to TensorRT and QAT
+exports, gives the same result, and on YOLOv10n it changes nothing (objects lost 3.9% / 4.5% → 3.7% / 4.4%). Because Sigmoid is never
+quantized in our pipeline, keeping Sigmoid in higher precision (as in Ultralytics PR #25020) would not remove this bias.
 
-## 4. Two cheap fixes
+## 4. Three cheap fixes
 
 1. **Mixed precision for one branch.** Keeping the one-to-one class branch (15 of 126 convolutions in YOLO26n) in FP32 removes the
    penalty on full val (objects lost 3.4% vs 3.5% for the NMS head; ΔAP −2.02, now better than the NMS head's −2.29) and on YOLO26s
    (extra loss +3.6 → +0.7 pp).
-2. **Label-free score alignment.** Run FP32 and INT8 on unlabeled images, pair their detections by anchor and class, and fit a monotone
+2. **Keep the head's output convolutions in float.** Three convolutions on YOLO26n (or all twelve, matching Ultralytics' TensorRT
+   rule) remove about 80% of the extra object loss (§3.4), at almost no INT8 speed cost. Ultralytics' ONNX INT8 export currently
+   quantizes them.
+3. **Label-free score alignment.** Run FP32 and INT8 on unlabeled images, pair their detections by anchor and class, and fit a monotone
    (isotonic) map from INT8 to FP32 scores; then reuse the FP32 threshold. This recovers about half of YOLO26n's F1 loss (−0.031 →
    −0.015; per-tensor −0.060 → −0.031), as much as re-tuning the threshold with labels. Per-class maps overfit.
 
 ## 5. Limitations
 
-- Two model families, nano and small sizes, COCO only. RF-DETR (a transformer NMS-free model) was not run.
+- Two model families, nano and small sizes, COCO only. RF-DETR nano is reported separately (Appendix A) because it has no NMS head
+  to pair with.
 - MinMax calibration only for ORT. Percentile and Entropy calibrators need a streaming implementation on this hardware.
 - Mechanism analyses use a 500-image subset; the subset under-resolved YOLOv10n's small penalty, which full val revealed.
 - OpenVINO's INT8 runtime damaged the one-to-many *box* branch (YOLO26n NMS head −13.5 AP), so it could not be used for the head
@@ -179,6 +188,26 @@ Code and run metadata: this repository. Every number cites a `runs/` directory; 
 `margin-analysis`, `toolchains`, `cls-branch-s`, `out-float`, `headline-figure`). Prediction dumps are kept locally (29 GB) and can be
 regenerated with `src/phase2.py`; all metrics are recomputable from them with `src/phase3.py` / `src/phase3_stream.py`.
 
+## Appendix A. RF-DETR nano
+
+RF-DETR [Robinson et al. 2026] is NMS-free by design (one-to-one matching in a DETR decoder), but its checkpoint has no NMS head, so
+there is no paired control. Same INT8 recipe (ORT MinMax-512, S8/S8 per-channel, Conv/Gemm/MatMul, 3 seeds, simulated), RF-DETR's own
+preprocessing (plain resize to 384, ImageNet normalisation) and post-processing (sigmoid, top-300 over query × class), 500-image subset
+(`runs/2026-11-30_rfdetr-nano-subset500_134236`, `src/rfdetr_appendix.py`).
+
+| RF-DETR nano | value |
+|---|---|
+| AP FP32 → INT8 | 49.0 → 45.3 (ΔAP −3.7) |
+| ΔF1 at the FP32 threshold (0.39) | −0.027 [−0.037, −0.016] |
+| ΔF1 at INT8's own threshold (0.37–0.39) | −0.025 |
+| objects lost at the FP32 threshold | 6.2% [5.2, 7.3] |
+| median logit shift of the detection matched to each confident GT | −0.17 |
+
+INT8 costs RF-DETR accuracy, but not through a confidence shift: re-tuning the threshold recovers almost nothing, the optimal threshold
+barely moves, and the matched detections' confidence drops about as little as the YOLO NMS heads' (−0.15 to −0.28). The
+YOLO26 penalty is therefore not a property of one-to-one assignment as such. (The shift here is measured per matched GT, since DETR
+queries cannot be paired by anchor; it is comparable to, not identical with, the anchor-based shift in §3.3.)
+
 ## References
 
 Links as checked in NOTES.md (§8 re-checks, 2026-11-28). Venues marked "arXiv" are not yet confirmed.
@@ -208,4 +237,5 @@ Links as checked in NOTES.md (§8 re-checks, 2026-11-28). Venues marked "arXiv" 
 - Wang et al. 2021, DeFCN/POTO (CVPR).
 - Wang et al. 2024, YOLOv10 (NeurIPS). arXiv 2405.14458
 - Xia et al. 2021, Dilemma between Confidence and Calibration in Quantized NNs. arXiv 2111.08163
+- Robinson et al. 2026, RF-DETR (ICLR). arXiv 2511.09554
 - Zhou et al. 2021, FCOS-PSS. arXiv 2101.11782

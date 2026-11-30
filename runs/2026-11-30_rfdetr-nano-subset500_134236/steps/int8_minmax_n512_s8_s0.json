@@ -1,0 +1,24 @@
+{
+  "precision": "int8",
+  "exec": "emu",
+  "recipe": {
+    "source": "rfdetr_nano_fp32.onnx",
+    "seed": 0,
+    "n_calib": 512,
+    "method": "minmax",
+    "per_channel": true,
+    "activations": "s8",
+    "weights": "s8",
+    "format": "QDQ",
+    "ops": [
+      "Conv",
+      "Gemm",
+      "MatMul"
+    ],
+    "calib_sha1": "2937d5a735b64f13d10f87bf2ba4e69d17d6c83e"
+  },
+  "AP": 0.45759593660271064,
+  "AP50": 0.6566328567113262,
+  "seconds": 149.9,
+  "n_images": 500
+}

@@ -1,0 +1,23 @@
+{
+  "study": "rfdetr-appendix",
+  "size": "nano",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "n_calib": 512,
+  "split": "subset500",
+  "exec": "emu",
+  "topk": 300,
+  "fp32_info": {
+    "rfdetr": "?",
+    "class": "RFDETRNano",
+    "resolution": 384
+  },
+  "git": {
+    "commit": "f7dffcde1d154ee61f89ab709abf3c0477fe92b8",
+    "branch": "exp/fullval-s",
+    "dirty": true
+  }
+}
