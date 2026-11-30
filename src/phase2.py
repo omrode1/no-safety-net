@@ -106,6 +106,24 @@ def run_step(run: Path, cfg: dict, name: str) -> None:
     (run / "steps" / f"{name}.json").write_text(json.dumps({**extra, **res}, indent=2))
 
 
+def wait_for_ram(max_wait_s: int = 1800) -> None:
+    """If NSN_MIN_FREE_GB is set, wait (up to 30 min) until that much RAM is available before starting a step.
+    Why: unattended runs on this 7.4 GB laptop died at step start-up when free RAM was low (NOTES 2026-11-30);
+    a step that starts with headroom usually finishes."""
+    import os
+    import time
+
+    need = float(os.environ.get("NSN_MIN_FREE_GB", "0"))
+    if need <= 0:
+        return
+    import psutil
+
+    t0 = time.time()
+    while (free := psutil.virtual_memory().available / 2**30) < need and time.time() - t0 < max_wait_s:
+        print(f"  waiting for RAM: {free:.2f} GB free < {need} GB", flush=True)
+        time.sleep(60)
+
+
 def adopt_legacy(run: Path) -> None:
     """The first (single-process) attempt recorded finished steps only in metrics.json. Import them."""
     m = run / "metrics.json"
@@ -176,6 +194,7 @@ def main() -> None:
         if (run / "dumps" / name).exists():
             raise SystemExit(f"{run / 'dumps' / name} exists without a finished step record: a step died mid-dump. "
                              "Not overwriting (§6); inspect it, then start a new run.")
+        wait_for_ram()
         r = subprocess.run([sys.executable, "-m", "src.phase2", "--worker", str(run), name], cwd=ROOT)
         if r.returncode != 0:
             raise SystemExit(f"step {name} failed (exit {r.returncode})")

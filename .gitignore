@@ -15,3 +15,6 @@ runs/**/dumps/
 runs/**/models/*.xml
 runs/**/models/*.bin
 .venv-rfdetr/
+queue.log
+queue.stdout
+*.log
