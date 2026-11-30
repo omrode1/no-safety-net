@@ -14,3 +14,4 @@ runs/**/dumps/
 # OpenVINO IR model files (regenerable; recipes *.xml.json are kept)
 runs/**/models/*.xml
 runs/**/models/*.bin
+.venv-rfdetr/

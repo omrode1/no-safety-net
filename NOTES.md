@@ -524,3 +524,18 @@ YOLO26s Phase 0 tolerance (fp32 accumulation; accepted), YOLOv10s FP16 NaN (guar
 one-to-many box branch (guardrail; logged as toolchain-specific), numpy 2.5.4 → 2.4.6 via nncf (results verified unchanged).
 Disk: runs/ 29 GB locally (dumps are gitignored), 205 GB free.
 Not done: Percentile/Entropy calibrators (need a streaming histogram calibrator), RF-DETR appendix, full-val for the s-size models.
+
+### 2026-11-30 · s-model full val, first attempt · stopped for low memory
+Command: `bash scripts/run_fullval_s.sh fullval_s.log`.
+- YOLO26s FP32 on all 5000 images finished: AP 48.49 / 47.72 (NMS / NMS-free), 18.6 min
+  (`runs/2026-11-30_phase2-yolo26s-full_102249/steps/fp32.json`).
+- During INT8 seed 0, Claude Code stopped the background job because the system was critically low on memory
+  (free RAM was ~1.7 GB with the run going).
+- **My mistake while cleaning up:** I took the two `python.exe` processes (~11 MB, near-zero CPU) for dead orphans and killed
+  them. On this machine they are the venv *launchers*; the real interpreter is a child `python3.12.exe`. Killing them ended the
+  live seed-0 worker. The bash loop then went on to the next setting (`runs/2026-11-30_phase2-yolo26s-full_105931`, FP32 only
+  partly dumped), which I stopped too. Lesson: on Windows venvs, find workers by command line (`Win32_Process`), and kill the
+  `python3.12.exe` child only when it is really idle.
+- State: `..._102249` has FP32 complete; its `dumps/int8_minmax_n512_s8_s0_emu` is a partial dump (no step record), so
+  `--resume` refuses it (§6). To continue: move that folder aside (not delete), then `python -m src.phase2 --resume <dir>`.
+  `..._105931` is abandoned (partial FP32 only).
