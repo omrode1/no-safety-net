@@ -583,3 +583,18 @@ FP32 AP: YOLO26s 48.49 / 47.72, YOLOv10s 46.65 / 46.03 (NMS / NMS-free).
 **Reading.** Full val confirms the subset (YOLO26s subset: +3.6 pp, fix +0.7 pp). Every headline row now uses all 5000 images except the
 NNCF rows. Headline figure regenerated: `runs/2026-11-30_figures-headline_191102`. Queue timing: ~27 min per INT8 seed for s models,
 ~8 min per streamed Phase 3; no RAM-guard waits were logged.
+
+### 2026-11-30 (evening) · Upstream PR to Ultralytics opened · plus a venv incident
+**PR:** ultralytics/ultralytics#27450, "Keep head output convs in float for ONNX INT8 export" (fork `omrode1/ultralytics`, branch
+`onnx-int8-head-output-float`). It applies the rule Ultralytics already uses for TensorRT/QAT (bare head output convs + DFL in float) to
+`onnx_int8_quantize`. Checked with Ultralytics' own export (8.4.222, YOLO26n, 640): 96/102 convs INT8, the 6 head output convs float,
+inference OK; their slow ONNX INT8 tests pass with a new assertion, and the same check finds 6/6 quantized on unpatched main.
+Evidence quoted in the PR: the 2026-11-30 head-output ablation (objects lost 8.1% → 4.2%, YOLOv10n unchanged), with the S8-vs-U8
+activation caveat stated. Approved by Om as part of the 2026-11-30 plan ("go").
+
+**Venv incident (fixed, no results affected).** The first upstream test ran Ultralytics' exporter in the project `.venv` with
+auto-install on. It tried to install `onnxruntime-gpu` 1.26 (CUDA was available); Windows blocked one DLL, but pip had already
+overwritten part of the `onnxruntime` package (metadata 1.32.0, module 1.26.0). Fixed with `pip install --force-reinstall --no-deps
+onnxruntime==1.32.0`; verified by reproducing recorded APs exactly (YOLO26n FP32 subset 0.418161 / 0.403486; an INT8 model to 6
+decimals). All study runs had finished before the incident. Lesson: run third-party exporters with `YOLO_AUTOINSTALL=False` and
+`device="cpu"`, or in a separate venv.
