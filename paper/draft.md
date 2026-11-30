@@ -1,0 +1,148 @@
+# INT8 Quantization Hits the One-to-One Head: A Paired Study of NMS-Free Detectors
+
+*Draft v0.1, 2026-11-29. Internal; numbers link to run directories in this repository. Do not describe this work as "first" or
+"novel" (see START_HERE §6 and the §8 re-check in NOTES.md).*
+
+## Abstract
+
+End-to-end detectors such as YOLOv10 and YOLO26 drop non-maximum suppression (NMS) by training a one-to-one head whose top
+prediction must stay above its suppressed neighbours. We ask whether INT8 post-training quantization (PTQ) damages these
+NMS-free heads differently from conventional one-to-many heads with NMS. Both heads live in the same checkpoint and share the
+backbone, so we quantize one graph and compare INT8 with FP32 for each head, paired, on COCO val2017. Across YOLO26 and YOLOv10
+(nano and small), two PTQ algorithms (ONNX Runtime MinMax, NNCF) and three calibration seeds, INT8 lowers the one-to-one head's
+class logits 3.5–8× more than the one-to-many head's. Box geometry is not damaged more, and no duplicate detections leak.
+On YOLO26n this confidence drop causes a deployment loss that AP largely hides. At a confidence threshold tuned on FP32,
+the NMS-free head loses 8.4% of the objects FP32 detected, against 3.5% for the NMS head, while its AP loss is only 1.7× larger.
+The effect on YOLOv10n is about a third as large. We trace the loss to the quantization of the one-to-one class branch's
+convolutions. Keeping those 15 of 126 convolutions in FP32 removes the penalty. A label-free score alignment recovers about half of it.
+
+## 1. Motivation
+
+A one-to-one head suppresses duplicates by a learned score margin rather than by box overlap: one prediction per object is
+trained to be confident and calibrated, its neighbours are pushed towards zero [Sun et al. 2021; Park et al. 2024]. Quantization
+noise acts directly on scores. An NMS-based head can absorb some score noise because NMS removes overlapping boxes regardless of
+their exact scores. A one-to-one head has no such fallback. Practitioners have reported INT8 "confidence compression" on YOLO26
+(Ultralytics issue #24668: the INT8 F1 peak moves from confidence 0.33 to 0.09 while mAP stays healthy) and have mitigated it
+by keeping the final Sigmoid out of INT8 (Ultralytics PR #25020). We measure the effect in a controlled, paired way, ask what
+it costs at deployment, and locate where in the network it arises.
+
+**Predictions tested** (fixed before the experiments, START_HERE §1). P1: box drift is small and similar for both heads.
+P2: the per-object score gap shrinks and duplicate errors rise for the NMS-free head. P3: FP32↔INT8 rank agreement is lower for
+NMS-free. P4: calibration error grows more for NMS-free. P5: at an FP32-tuned threshold, NMS-free INT8 loses more than ΔAP
+suggests.
+
+## 2. Setup
+
+**Paired heads.** YOLO26 and YOLOv10 checkpoints contain both a one-to-many head (used with NMS) and a one-to-one head
+(NMS-free). We export one ONNX graph that emits the raw per-level convolution outputs of both heads, so the backbone is identical
+by construction and INT8 calibration of the backbone is shared. All post-processing (DFL for YOLOv10, box decoding, Sigmoid,
+one-to-one top-k, multi-label NMS at IoU 0.7) runs in float NumPy outside the graph. It reproduces Ultralytics' own outputs to
+≤ 2·10⁻⁴ px and ≤ 8·10⁻⁸ in score. FP32 AP on full val2017 is 40.90 / 40.27 (YOLO26n, NMS / NMS-free) and 39.44 / 38.39 (YOLOv10n),
+with a square 640 letterbox for every precision.
+
+**Quantization.** ONNX Runtime 1.32 static PTQ: QDQ format, per-channel symmetric INT8 weights, INT8 activations, Conv/Gemm/MatMul,
+MinMax calibration on 512 train2017 images, three calibration seeds. We execute the quantized graph in float on dequantized
+values (simulated INT8), so results do not depend on one CPU's integer kernels; ORT's real S8S8 kernels agree within the CIs. ORT's
+default U8S8 kernels overflow on this non-VNNI CPU (−4.5 AP beyond the simulation) and were not used. A second toolchain applies NNCF's
+default PTQ to the same graph.
+
+**Metrics.** COCO AP (conf 0.001, max 300 detections); IoU between FP32 and INT8 boxes at the same anchor (P1); per-object score
+gap and the INT8−FP32 logit change of FP32's top-1 and top-2 prediction for each ground-truth object (P2); Kendall τ over FP32's
+top-k anchors (P3); D-ECE and LaECE₀ of detections above the operating threshold (P4); and, at a threshold that is F1-optimal for
+FP32 on one half of the images and applied unchanged to INT8 on the other half, ΔF1 and the share of objects detected by FP32 but
+missed by INT8 (P5). Values are averaged over seeds per image; 95% CIs come from a paired bootstrap over images (1000 resamples).
+Headline numbers use all 5000 val images; mechanism analyses use a fixed 500-image subset.
+
+## 3. Results
+
+![Objects lost per head and the head-selective confidence shift across settings](../runs/2026-11-29_figures-headline_053349/headline.png)
+
+*Figure 1. Left: objects detected by FP32 but missed by INT8 at the FP32-tuned threshold, per head (95% CI). Right: median INT8
+logit shift of confident FP32 true positives. Table version: `runs/2026-11-29_figures-headline_053349/headline.md`.*
+
+### 3.1 Headline: a deployment loss that AP hides (full val2017)
+
+| | ΔAP NMS / NMS-free | ΔF1 @ FP32 threshold, NMS / NMS-free | objects lost, NMS / NMS-free |
+|---|---|---|---|
+| YOLO26n | −2.29 / −3.96 | −0.014 [−0.017, −0.011] / −0.040 [−0.044, −0.036] | 3.5% [3.2, 3.7] / 8.4% [7.9, 8.8] |
+| YOLOv10n | −1.35 / −1.71 | −0.010 [−0.012, −0.007] / −0.016 [−0.019, −0.013] | 3.4% [3.1, 3.6] / 4.8% [4.5, 5.0] |
+
+On YOLO26n the NMS-free head loses 2.4× the objects and 2.9× the F1 of the NMS head, while its AP loss is 1.7× larger. Under NNCF the
+gap in AP disappears entirely (ΔAP −2.33 / −2.11, NMS-free *better*), yet the NMS-free head still loses 3× the objects (1.7% vs 5.2%,
+500 images). YOLOv10n shows the same direction at about a third of the size (+1.4 pp vs +4.9 pp).
+
+### 3.2 What changes, and what does not
+
+- **Confidence (P2, revised).** The INT8−FP32 logit change of FP32's top-1 prediction per object is −0.42 vs **−2.00** (YOLO26n,
+  NMS vs NMS-free), −0.30 vs **−1.05** (YOLOv10n), −0.28 vs **−1.75** (YOLO26s), −0.16 vs **−0.69** (YOLOv10s), and −0.15 vs **−1.19** /
+  −0.15 vs **−0.62** under NNCF (YOLO26n / YOLOv10n). All CIs exclude zero and do not overlap between heads.
+- **Boxes (P1, supported).** IoU between FP32 and INT8 boxes at the same anchor is 0.94–0.96, equal for both heads.
+- **Duplicates (P2 as written, refuted).** TIDE's duplicate error and the number of duplicate detections at the operating threshold
+  do not rise for the NMS-free head; they fall (−0.08 duplicates/image on YOLO26n, full val). The score gap shrinks because the top
+  prediction loses confidence, while the runner-up's score barely moves (Δ top-2 score ≈ −0.003).
+- **Ranking (P3, not supported).** A lower Kendall τ for NMS-free over each head's top-100 was an artefact of very different numbers
+  of relevant anchors (~12 vs ~82 per image). With equal set sizes, NMS-free top-10 rankings are *more* stable (τ 0.49 vs 0.35 on YOLO26n).
+- **Calibration of survivors (P4, not supported).** ΔD-ECE and ΔLaECE₀ CIs include zero for both heads: detections that stay above
+  the threshold remain calibrated. The damage is in *which* detections survive.
+
+### 3.3 Why YOLO26 more than YOLOv10
+
+**Damage level is not the explanation.** We varied INT8 damage (calibration size 32–1024, per-tensor weights, and 7/6-bit weights). On
+YOLO26n the extra loss grows from +2.0 pp at −2.7 AP to +6.8 pp at −6.1 AP. At *matched* damage (YOLOv10n with 6-bit weights,
+−3.25 AP, vs YOLO26n at −3.3 to −3.75 AP), YOLOv10n's two heads lose the same F1 (−0.040 / −0.040, 500 images), while YOLO26n's
+NMS-free head loses 4–5 pp more objects.
+
+**Neither are thinner margins.** FP32 true positives sit equally far above the threshold in both models (median logit margin 2.25 vs
+2.08 for the NMS-free heads). In a counterfactual swap, exchanging margins between models barely changes the predicted loss, while
+exchanging INT8 shifts does.
+
+**Head-selectivity is.** For confident true positives, INT8 shifts YOLO26n's one-to-one logits much more than its one-to-many logits
+(median −0.66 vs −0.28; YOLO26s −0.56 vs −0.08). YOLOv10's shift is nearly head-neutral (−0.27 vs −0.17; −0.20 vs −0.06).
+
+### 3.4 Where the bias comes from
+
+The one-to-one class branch has the coarsest INT8 steps of any head branch in both models (logit step at feature level P4: 0.78 vs 0.30 on YOLO26n,
+0.43 vs 0.19 on YOLOv10n). Re-quantizing YOLO26n with selected parts kept in FP32 (500 images, 3 seeds):
+
+| YOLO26n | ΔF1 NMS / NMS-free | objects lost NMS / NMS-free | confident-TP shift, NMS-free |
+|---|---|---|---|
+| all INT8 | −0.006 / −0.031 | 2.9% / 8.1% | −0.66 |
+| head outputs (final logits) in FP32 | −0.007 / −0.023 | 3.0% / 6.6% | −0.67 |
+| one-to-many class branch in FP32 (control) | −0.007 / −0.031 | 3.1% / 8.1% | −0.66 |
+| **one-to-one class branch in FP32** | −0.006 / **−0.006** | 2.9% / **3.4%** | **−0.13** |
+
+The systematic downward shift is created inside the branch's convolutions. Removing quantization from the final logits leaves it
+unchanged and removes only some rounding noise. Because Sigmoid is never quantized in our pipeline, keeping Sigmoid in higher precision
+(as in Ultralytics PR #25020) would not remove this bias.
+
+## 4. Two cheap fixes
+
+1. **Mixed precision for one branch.** Keeping the one-to-one class branch (15 of 126 convolutions in YOLO26n) in FP32 removes the
+   penalty on full val (objects lost 3.4% vs 3.5% for the NMS head; ΔAP −2.02, now better than the NMS head's −2.29) and on YOLO26s
+   (extra loss +3.6 → +0.7 pp).
+2. **Label-free score alignment.** Run FP32 and INT8 on unlabeled images, pair their detections by anchor and class, and fit a monotone
+   (isotonic) map from INT8 to FP32 scores; then reuse the FP32 threshold. This recovers about half of YOLO26n's F1 loss (−0.031 →
+   −0.015; per-tensor −0.060 → −0.031), as much as re-tuning the threshold with labels. Per-class maps overfit.
+
+## 5. Limitations
+
+- Two model families, nano and small sizes, COCO only. RF-DETR (a transformer NMS-free model) was not run.
+- MinMax calibration only for ORT. Percentile and Entropy calibrators need a streaming implementation on this hardware.
+- Mechanism analyses use a 500-image subset; the subset under-resolved YOLOv10n's small penalty, which full val revealed.
+- OpenVINO's INT8 runtime damaged the one-to-many *box* branch (YOLO26n NMS head −13.5 AP), so it could not be used for the head
+  comparison. Its ONNX frontend also mis-executed NNCF's QDQ model (AP ≈ 0). Both are recorded as toolchain effects.
+- Simulated INT8 on CPU. Accelerator INT8 (TensorRT, NPUs) may quantize head outputs or Sigmoid differently.
+
+## 6. Related work (to expand)
+
+End-to-end detection and score margins: Sun et al. 2021 (score gap), Wang et al. 2021 (DeFCN), YOLOv10 (Wang et al. 2024), YOLO26.
+Calibration of DETRs and detectors: Park et al. 2024 (specialist strategy, OCE), Kuzucu et al. 2024 (LaECE, isotonic baselines).
+Quantization of detectors: Reg-PTQ (CVPR 2024), Q-DETR, AQ-DETR, Fisher-aware DETR quantization, *Is INT8 Portable?* (2026).
+Quantization changing decisions: Xia et al. (confidence vs calibration), Dutta et al. 2024 (flips), Bouguerra et al. 2026.
+Practitioner reports on YOLO26 INT8: Ultralytics issue #24668 and PR #25020; Synaptics and EdgeFirst YOLO26 model cards.
+
+## 7. Reproducibility
+
+Code and run metadata: this repository. Every number cites a `runs/` directory; milestone tags pin the code (`full-val`, `cls-branch`,
+`margin-analysis`, `toolchains`, `cls-branch-s`, `out-float`, `headline-figure`). Prediction dumps are kept locally (29 GB) and can be
+regenerated with `src/phase2.py`; all metrics are recomputable from them with `src/phase3.py` / `src/phase3_stream.py`.
