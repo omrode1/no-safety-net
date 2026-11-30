@@ -47,6 +47,8 @@ _Table version of the figure: [headline.md](runs/2026-11-30_figures-headline_191
 4. **Cheap fixes:** (a) keep the one-to-one class branch in FP32 (full recovery); (b) keep only the head's output convs in float, as
    Ultralytics already does for TensorRT (3 convs on YOLO26n: objects lost 8.1% → 4.2%, ≈80% of the penalty; no effect on YOLOv10n);
    (c) a label-free isotonic INT8→FP32 score map fitted on unlabeled images recovers about half, as much as re-tuning the threshold with labels.
+   Cost (`runs/2026-12-01_latency_010902`): the float convs are 0.8–2.0% of a one-to-one model's MACs (branch: 4.2–6.6%); on this
+   laptop CPU (ORT, no VNNI) (a)/(b) change latency by −7% to +3% vs all-INT8, but INT8 itself is slower than FP32 here.
 5. **RF-DETR nano (no paired head):** INT8 costs −3.7 AP and 6.2% of objects, but threshold re-tuning recovers nothing and its
    confidence shift is small (−0.17): accuracy damage, not the YOLO26-style operating-point penalty.
 

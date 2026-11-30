@@ -598,3 +598,25 @@ overwritten part of the `onnxruntime` package (metadata 1.32.0, module 1.26.0). 
 onnxruntime==1.32.0`; verified by reproducing recorded APs exactly (YOLO26n FP32 subset 0.418161 / 0.403486; an INT8 model to 6
 decimals). All study runs had finished before the incident. Lesson: run third-party exporters with `YOLO_AUTOINSTALL=False` and
 `device="cpu"`, or in a separate venv.
+
+### 2026-12-01 · Latency of the fixes · small, but INT8 is slower than FP32 on this CPU
+Why: §4 and upstream PR ultralytics#27450 said the float head convs cost "little INT8 speed" without a number.
+`src/latency.py`, run `runs/2026-12-01_latency_010902`: ORT 1.32 CPU, graph optimisations on (real integer kernels), YOLO26n/s,
+1 and 4 threads, 7 interleaved rounds × 50 runs on one val image; headline is the per-round ratio to all-INT8 (paired, because
+laptop timings drift).
+
+| vs all-INT8 | o2oclsout (3 convs) | headout (12) | o2ocls branch (15) | FP32 |
+|---|---|---|---|---|
+| n, S8 act, 1 / 4 thr | 0.99 / 0.98 | 1.01 / 0.98 | 0.96 / 0.93 | 0.54 / 0.42 |
+| n, U8 act, 1 / 4 thr | 1.01 / 1.01 | 1.01 / 1.03 | 0.97 / 0.97 | 0.69 / 0.59 |
+| s, S8 act, 1 / 4 thr | 0.99 / 1.00 | 0.99 / 0.99 | 0.98 / 0.95 | 0.60 / 0.48 |
+| s, U8 act, 1 / 4 thr | 1.01 / 1.02 | 1.01 / 1.03 | 0.98 / 0.98 | 0.78 / 0.67 |
+
+- The fixes cost at most ~3% and the whole-branch fix is even *faster* than all-INT8.
+- The bigger finding is the baseline: on this Ryzen 5 4600H (no VNNI), INT8 is slower than FP32 in every setting, 1.3–2.4×.
+  S8 activations (the study's choice, kept for accuracy, see src/quantize.py) are the slowest; U8 is ORT's fast path on such
+  CPUs but is still slower than FP32. So float convs look cheap here partly because INT8 itself buys nothing on this CPU.
+- Hardware-independent bound (`macs.json`): share of a one-to-one-only model's conv MACs left in float: 3 convs 2.0% (n) / 0.8% (s);
+  12 convs ≤4.1% / ≤1.7%; whole branch 6.6% / 4.2%. On fast-INT8 hardware the cost is about that share plus one Q/DQ boundary per conv.
+- Caveat: the raw-heads export keeps both heads, so absolute ms are a little higher than a deployed model's.
+Paper §4 and RESULTS fix (b) updated.

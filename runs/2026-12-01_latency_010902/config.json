@@ -1,0 +1,27 @@
+{
+  "phase": "latency",
+  "size": [
+    "n",
+    "s"
+  ],
+  "threads": [
+    1,
+    4
+  ],
+  "rounds": 7,
+  "iters": 50,
+  "warmup": 10,
+  "act": [
+    "s8",
+    "u8"
+  ],
+  "image": "000000000139.jpg",
+  "ort": "1.32.0",
+  "exec": "real (ORT_ENABLE_ALL)",
+  "provider": "CPUExecutionProvider",
+  "git": {
+    "commit": "ae77f524767f654c900acaede2d8177c11fd6c60",
+    "branch": "feat/latency",
+    "dirty": true
+  }
+}

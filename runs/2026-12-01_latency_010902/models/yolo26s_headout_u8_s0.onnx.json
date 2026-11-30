@@ -1,0 +1,19 @@
+{
+  "source": "yolo26s_rawheads_fp32.onnx",
+  "seed": 0,
+  "n_calib": 512,
+  "method": "minmax",
+  "per_channel": true,
+  "activations": "u8",
+  "weights": "s8",
+  "format": "QDQ",
+  "ops": [
+    "Conv",
+    "Gemm",
+    "MatMul"
+  ],
+  "out_float": false,
+  "keep_float": "^/(one2one_)?cv[23][.][0-9]/(one2one_)?cv[23][.][0-9][.]2/Conv$",
+  "n_nodes_kept_float": 12,
+  "calib_sha1": "2937d5a735b64f13d10f87bf2ba4e69d17d6c83e"
+}
