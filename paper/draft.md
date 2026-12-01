@@ -123,6 +123,29 @@ account for the rest. Keeping all twelve head output convolutions in float, the 
 exports, gives the same result, and on YOLOv10n it changes nothing (objects lost 3.9% / 4.5% → 3.7% / 4.4%). Because Sigmoid is never
 quantized in our pipeline, keeping Sigmoid in higher precision (as in Ultralytics PR #25020) would not remove this bias.
 
+### 3.5 On a GPU with TensorRT
+
+Everything above executes INT8 simulated on CPU. We repeated the core comparison with TensorRT 10.15 on a GTX 1650 Ti (YOLO26n
+and YOLOv10n, 500-image subset, 3 seeds; TensorRT FP32 reproduces ORT FP32 AP to 5 decimals). Two ways in:
+(i) the study's QDQ model executed by TensorRT. TensorRT accepts only symmetric INT8 and float biases, so this recipe has
+symmetric activations (it loses 1–2 AP more than the asymmetric one, on both heads); (ii) TensorRT's own MinMax calibration with
+FP16 fallback, as Ultralytics' TensorRT ≤10 exporter does, with and without its rule that keeps the 12 head output convolutions
+in FP16.
+
+| objects lost, NMS / NMS-free head | YOLO26n | YOLOv10n |
+|---|---|---|
+| (i) QDQ, simulated | 5.9% / **13.2%** | 7.2% / 7.8% |
+| (i) QDQ, TensorRT | 5.2% / **12.0%** | 5.7% / 6.4% |
+| (i) QDQ, TensorRT, 3 class output convs in float | 5.2% / 6.5% | 5.7% / 4.9% |
+| (ii) TensorRT calibration | 5.0% / **9.2%** [8.1, 10.4] | 3.8% / 5.9% |
+| (ii) + Ultralytics' head rule (12 convs in FP16) | 4.9% / **9.4%** [8.2, 10.6] | 3.8% / 5.9% |
+
+Real kernels lose a little less than simulation, and the head gap survives them. On TensorRT's own calibration the AP gap almost
+disappears (YOLO26n ΔAP −3.6 vs −3.9), yet the NMS-free head still loses 4.2 pp more objects at the FP32 threshold, twice
+YOLOv10n's +2.1 pp: the AP-hidden operating-point penalty of §3.1 is what survives deployment. The three-convolution fix carries
+over to TensorRT (+6.8 → +1.3 pp), but Ultralytics' FP16 head rule does not change the penalty (+4.2 → +4.5 pp). We have not
+isolated why; candidates are FP16 vs FP32 for those layers, and TensorRT still quantizing their input activations.
+
 ## 4. Three cheap fixes
 
 1. **Mixed precision for one branch.** Keeping the one-to-one class branch (15 of 126 convolutions in YOLO26n) in FP32 removes the
@@ -131,7 +154,10 @@ quantized in our pipeline, keeping Sigmoid in higher precision (as in Ultralytic
 2. **Keep the head's output convolutions in float.** Three convolutions on YOLO26n (or all twelve, matching Ultralytics' TensorRT
    rule) remove about 80% of the extra object loss (§3.4). They are 2.0% of a one-to-one YOLO26n's multiply-accumulates and 0.8%
    of YOLO26s's, so the speed cost is bounded by compute share plus a Q/DQ boundary per conv. Ultralytics' ONNX INT8 export
-   currently quantizes them.
+   now keeps them in float (ultralytics#27450, merged 2026-11-30). Ultralytics' own full-val measurement of that change: INT8
+   mAP50-95 +0.4 to +1.3 across YOLO26 n–x, and with the end-to-end head (`nms=False`), YOLO26n INT8 detections above 0.25 rise
+   from 17,950 to 21,595 (FP32: 22,997). On TensorRT the fix works in FP32 inside the QDQ graph, but not as Ultralytics' FP16
+   layer constraint (§3.5).
 
 **Cost on CPU.** On our laptop CPU (Ryzen 5 4600H, ORT 1.32, real integer kernels, 1 and 4 threads), fixes 1 and 2 change latency
 by −7% to +3% relative to all-INT8 (three float convs: −2.5% to +2.3%; whole branch in FP32: −7% to −2%, faster because INT8 is slow
@@ -150,8 +176,10 @@ only weakly; on hardware where INT8 is fast, the bound is the compute share abov
 - Mechanism analyses use a 500-image subset; the subset under-resolved YOLOv10n's small penalty, which full val revealed.
 - OpenVINO's INT8 runtime damaged the one-to-many *box* branch (YOLO26n NMS head −13.5 AP), so it could not be used for the head
   comparison. Its ONNX frontend also mis-executed NNCF's QDQ model (AP ≈ 0). Both are recorded as toolchain effects.
-- Simulated INT8 on CPU. Accelerator INT8 (TensorRT, NPUs) may quantize head outputs or Sigmoid differently.
+- INT8 is simulated on CPU except §3.5 (TensorRT, one consumer GPU, nano models, 500 images). NPUs untested.
   Latency was measured only on one non-VNNI laptop CPU, where INT8 is slower than FP32.
+- Our end-to-end export uses the one-to-one head directly. Ultralytics' default export (`nms=None`) did not show the score shift
+  in their measurement, so the penalty concerns end-to-end (NMS-free) deployment specifically.
 
 ## 6. Related work
 

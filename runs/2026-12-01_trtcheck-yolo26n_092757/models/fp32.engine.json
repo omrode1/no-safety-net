@@ -1,0 +1,6 @@
+{
+  "runtime": "tensorrt 10.15.1.29",
+  "mode": "fp32",
+  "source": "yolo26n_rawheads_fp32.onnx",
+  "gpu": "NVIDIA GeForce GTX 1650 Ti"
+}

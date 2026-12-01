@@ -1,0 +1,64 @@
+{
+  "precision": "int8",
+  "exec": "trt",
+  "recipe": {
+    "source": "yolo26n_rawheads_fp32.onnx",
+    "seed": 0,
+    "n_calib": 512,
+    "method": "minmax",
+    "per_channel": true,
+    "activations": "s8sym",
+    "weights": "s8",
+    "format": "QDQ",
+    "activation_symmetric": true,
+    "bias_quantized": false,
+    "ops": [
+      "Conv",
+      "Gemm",
+      "MatMul"
+    ],
+    "out_float": false,
+    "keep_float": null,
+    "n_nodes_kept_float": 0,
+    "calib_sha1": "2937d5a735b64f13d10f87bf2ba4e69d17d6c83e",
+    "trt": {
+      "runtime": "tensorrt 10.15.1.29",
+      "mode": "qdq",
+      "source": "int8_minmax_n512_s8sym_s0.onnx",
+      "gpu": "NVIDIA GeForce GTX 1650 Ti"
+    }
+  },
+  "o2m": {
+    "AP": 0.38086498460187035,
+    "AP50": 0.5442856754198568,
+    "AP75": 0.41901259479025965,
+    "APs": 0.182209166473056,
+    "APm": 0.4476302972283316,
+    "APl": 0.5583608167191498,
+    "AR1": 0.31758671198957833,
+    "AR10": 0.5238376552544145,
+    "AR100": 0.5790700674489622,
+    "ARs": 0.3293984939008456,
+    "ARm": 0.6533295364172235,
+    "ARl": 0.7727356904594217
+  },
+  "o2o": {
+    "AP": 0.34664921849905717,
+    "AP50": 0.49892109070448243,
+    "AP75": 0.3799475012410024,
+    "APs": 0.1767826322661163,
+    "APm": 0.4139739223382304,
+    "APl": 0.5125201067048637,
+    "AR1": 0.2958305953018043,
+    "AR10": 0.5106482245228919,
+    "AR100": 0.5734804614480937,
+    "ARs": 0.3518130881519447,
+    "ARm": 0.6499359191722764,
+    "ARl": 0.7328417511364407
+  },
+  "images_with_no_dets": {
+    "o2m": 0,
+    "o2o": 0
+  },
+  "seconds": 31.7
+}

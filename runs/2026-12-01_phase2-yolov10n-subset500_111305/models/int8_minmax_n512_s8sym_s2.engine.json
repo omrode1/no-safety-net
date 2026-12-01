@@ -1,0 +1,6 @@
+{
+  "runtime": "tensorrt 10.15.1.29",
+  "mode": "qdq",
+  "source": "int8_minmax_n512_s8sym_s2.onnx",
+  "gpu": "NVIDIA GeForce GTX 1650 Ti"
+}
