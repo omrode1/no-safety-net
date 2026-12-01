@@ -726,7 +726,7 @@ YOLOv10n first, in our pipeline (`runs/2026-12-01_phase2-yolov10n-subset500_2002
 FP16 give objects lost 3.2% [2.5, 3.9] / 5.0% [4.1, 6.0] vs 3.8% / 5.9% under Ultralytics' rule (gap +2.1 -> +1.8 pp; ΔAP −0.70 /
 −1.28). Small gain on both heads, no harm.
 
-Then YOLOv10n's sibling check on the real export path: YOLO26n, `YOLO.export(format="engine", int8=True)` from Ultralytics
+Then the real export path: YOLO26n, `YOLO.export(format="engine", int8=True)` from Ultralytics
 `main` (39e0908) vs `main` + patch, calibrated on 512 of our calibration images (`fraction=0.5`), 1 build each, GTX 1650 Ti,
 TensorRT 10.15; predict on the 500-image subset at conf 0.25. "Lost" = FP32 detections with no same-class INT8 detection at IoU >= 0.5.
 Scripts in the session scratchpad only (not committed; one-off).
