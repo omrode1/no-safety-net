@@ -8,7 +8,9 @@ Why: every other result runs INT8 simulated on CPU (ORT 'emu'). A practitioner s
 2. Implicit ('cal'): TensorRT calibrates the FP32 ONNX itself, the way Ultralytics' TensorRT <=10 exporter does
    (ultralytics/utils/export/engine.py): MinMax calibrator, INT8 + FP16 flags (unquantized layers may run FP16),
    our 512 calibration images (same seeded sample as the ORT recipe). Optionally, layers matching `keep_float`
-   are constrained to FP16 with OBEY_PRECISION_CONSTRAINTS, which is Ultralytics' head rule.
+   are constrained to FP16 with OBEY_PRECISION_CONSTRAINTS, which is Ultralytics' head rule. Diagnostics (NOTES
+   2026-12-01): keep_dtype='fp32' constrains them to FP32 instead; keep_input=True also sets the output type of the
+   layer feeding each kept layer to that float type, so its input activation is not INT8.
 
 Engines are cached next to the ONNX (`<model>.engine`, never committed). The runner feeds numpy in and returns the
 raw head outputs in OUTPUT_NAMES order, like OrtRunner, so src/dump.py is unchanged.
@@ -34,7 +36,7 @@ def _logger():
 
 
 def build_engine(onnx_path: Path, engine_path: Path, mode: str, seed: int = 0, n_calib: int = 512,
-                 keep_float: str | None = None) -> dict:
+                 keep_float: str | None = None, keep_dtype: str = "fp16", keep_input: bool = False) -> dict:
     """mode: 'fp32' | 'qdq' (explicit, from a QDQ model) | 'cal' (implicit MinMax calibration). Returns a recipe."""
     import tensorrt as trt
     import torch
@@ -86,21 +88,30 @@ def build_engine(onnx_path: Path, engine_path: Path, mode: str, seed: int = 0, n
         config.set_flag(trt.BuilderFlag.INT8)
         config.set_flag(trt.BuilderFlag.FP16)
         config.int8_calibrator = Calib()
-        kept = []
+        kept, fed = [], []
+        dtype = {"fp16": trt.float16, "fp32": trt.float32}[keep_dtype]
         if keep_float:
             rx = re.compile(keep_float)
+            producer = {network.get_layer(i).get_output(j).name: network.get_layer(i)
+                        for i in range(network.num_layers) for j in range(network.get_layer(i).num_outputs)}
             for i in range(network.num_layers):
                 layer = network.get_layer(i)
                 if rx.search(layer.name):
-                    layer.precision = trt.float16
+                    layer.precision = dtype
                     for j in range(layer.num_outputs):
-                        layer.set_output_type(j, trt.float16)
+                        layer.set_output_type(j, dtype)
                     kept.append(layer.name)
+                    if keep_input:  # also keep the activation feeding this layer out of INT8
+                        src = producer.get(layer.get_input(0).name)
+                        if src is not None:
+                            src.set_output_type(0, dtype)
+                            fed.append(src.name)
             if not kept:
                 raise ValueError(f"keep_float {keep_float!r} matched no TensorRT layer")
             config.set_flag(trt.BuilderFlag.OBEY_PRECISION_CONSTRAINTS)
         recipe |= {"calibrator": "MinMax", "seed": seed, "n_calib": n_calib, "flags": ["INT8", "FP16"],
-                   "keep_float": keep_float, "kept_layers_fp16": kept}
+                   "keep_float": keep_float, "keep_dtype": keep_dtype, "keep_input": keep_input,
+                   "kept_layers": kept, "input_producers_kept": fed}
     elif mode != "fp32":
         raise ValueError(mode)
     blob = builder.build_serialized_network(network, config)

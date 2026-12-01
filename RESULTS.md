@@ -56,7 +56,9 @@ _Table version of the figure: [headline.md](runs/2026-11-30_figures-headline_191
 6. **TensorRT on a GPU (GTX 1650 Ti, TensorRT 10.15, nano, 500 images, 3 seeds):** the penalty survives real kernels. With TensorRT's
    own calibration (Ultralytics' TensorRT path) the AP gap almost vanishes (YOLO26n −3.6 / −3.9) but objects lost at the FP32
    threshold are 5.0% / **9.2%** (+4.2 pp, YOLOv10n +2.1 pp). Our 3-conv fix (FP32 in the QDQ graph) works on TensorRT
-   (+6.8 → +1.3 pp); Ultralytics' TensorRT head rule (12 convs in FP16) does not (+4.5 pp). Paper §3.5, NOTES 2026-12-01.
+   (+6.8 → +1.3 pp); Ultralytics' TensorRT head rule (12 convs in FP16) does not (+4.5 pp), because TensorRT still feeds those
+   convs INT8 activations. Keeping their inputs in FP16 too halves objects lost on both heads (YOLO26n 2.7% / 5.0%, +2.3 pp);
+   FP32 convs do the same. Paper §3.5, NOTES 2026-12-01.
 
 ## Limits
 Nano and s models only; COCO only; TensorRT checked on nano only; end-to-end export (Ultralytics' default `nms=None` head did

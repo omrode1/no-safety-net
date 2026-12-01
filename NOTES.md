@@ -681,3 +681,38 @@ Fact check on one point: Glenn wrote that users get a "default U8 recipe"; in OR
 activations and weights, and Ultralytics passes neither, so the shipped recipe is S8 like ours (pderrenger's reading). Our own
 `src/quantize.py` docstring wrongly called U8 ORT's default; corrected.
 
+
+### 2026-12-01 · Why Ultralytics' TensorRT head rule fails · TensorRT feeds the FP16 convs an INT8 activation
+Why: on TensorRT calibration, Ultralytics' rule (12 head output convs constrained to FP16) left YOLO26n's object-loss gap at
++4.5 pp, while our 3-conv FP32 fix in the QDQ graph cut it to +1.3 pp. Two candidate causes, one diagnostic each (YOLO26n,
+TensorRT MinMax calibration, INT8 + FP16 flags, 500 imgs, 3 seeds; `scripts/run_trt_headrule.sh`, new `src/trt.py` options):
+- `headout32`: the same 12 convs constrained to **FP32** instead of FP16 (`--trt-keep-dtype fp32`).
+- `headoutin`: the 12 convs in **FP16** as Ultralytics does, plus the layer feeding each one (its SiLU `Mul`) set to output FP16,
+  so the conv's *input* is not INT8 (`--trt-keep-input`). The engine recipe lists the 12 producers it pinned.
+
+| YOLO26n, TRT calibration | ΔAP NMS / NMS-free | ΔF1 @ FP32 thr. | objects lost [95% CI] | gap | runs (phase2 / phase3) |
+|---|---|---|---|---|---|
+| no head rule | −3.56 / −3.93 | −0.011 / −0.030 | 5.0% / 9.2% [8.1, 10.4] | +4.2 pp | `_103922` / `_110011` |
+| UL head rule (convs FP16, input INT8) | −3.06 / −3.52 | −0.011 / −0.033 | 4.9% / 9.4% [8.2, 10.6] | +4.5 pp | `_110201` / `_111116` |
+| headout32 (convs FP32) | −3.01 / −3.24 | −0.003 / −0.020 | 2.6% [1.9, 3.3] / 5.0% [4.1, 5.9] | +2.4 pp | `_125110` / `_193027` |
+| headoutin (convs FP16, input FP16) | −2.87 / −3.03 | −0.004 / −0.020 | 2.7% [2.0, 3.5] / 5.0% [4.2, 5.9] | +2.3 pp | `_193235` / `_194214` |
+
+Reading:
+- **FP16 is not the problem; the INT8 input is.** FP16 convs with an FP16 input do as well as FP32 convs. Under Ultralytics' rule
+  TensorRT is free to run the producer in INT8 and hand the FP16 conv an INT8 activation (an INT8-in / FP16-out kernel), so the
+  constraint keeps the conv's arithmetic in float but not the quantization error of what goes into it. Our ORT fix excludes the
+  node from quantization, which also removes the Q/DQ on its input; that is why it worked.
+- Probably the FP32 constraint helped for the same reason: TensorRT has no INT8-in / FP32-out conv, so the input left INT8 too.
+  We did not check the chosen kernels, so this is inference, not measured.
+- Pinning the input halves objects lost on **both** heads (o2m 4.9 → 2.7%, o2o 9.4 → 5.0%). The NMS-free head's extra loss falls
+  from +4.5 to +2.3 pp, about YOLOv10n's level under TRT calibration (+2.1 pp), but it is not zero.
+- Not tested: YOLOv10n with these settings (the FP16 rule did nothing there either), larger models, full val.
+- Possible upstream follow-up (not done, needs Om's call): Ultralytics' TensorRT exporter could also set the producing layer's
+  output type, as `--trt-keep-input` does. 12 extra FP16 activations; latency not measured.
+
+Process notes:
+- The first `headout32` attempt was reaped by Claude Code's low-memory stop after its FP32 step; Om approved "go detached" and
+  the script resumed the run (`_125110`, FP32 step skipped).
+- The detached log `trt_headrule.log` lost everything but its last lines: `tee /dev/stderr` under Git Bash reopens the redirected
+  log file and truncates it. No results lost (they live in the run dirs). Fixed in `run_trt.sh` and `run_trt_headrule.sh`
+  (capture, then `echo`).
