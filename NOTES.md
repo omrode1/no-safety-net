@@ -716,3 +716,35 @@ Process notes:
 - The detached log `trt_headrule.log` lost everything but its last lines: `tee /dev/stderr` under Git Bash reopens the redirected
   log file and truncates it. No results lost (they live in the run dirs). Fixed in `run_trt.sh` and `run_trt_headrule.sh`
   (capture, then `echo`).
+
+### 2026-12-01 · Porting the input fix into Ultralytics' TensorRT exporter · it does not carry over; no upstream PR
+Why: the head-rule diagnosis (entry above) suggested a small upstream fix: in `onnx2engine` (TensorRT <=10 calibration path),
+also set the output type of the layer feeding each FP16-constrained head conv. Before proposing it, checked it through
+Ultralytics' own exporter.
+
+YOLOv10n first, in our pipeline (`runs/2026-12-01_phase2-yolov10n-subset500_200237` / `_phase3-..._201228`): convs FP16 + inputs
+FP16 give objects lost 3.2% [2.5, 3.9] / 5.0% [4.1, 6.0] vs 3.8% / 5.9% under Ultralytics' rule (gap +2.1 -> +1.8 pp; ΔAP −0.70 /
+−1.28). Small gain on both heads, no harm.
+
+Then YOLOv10n's sibling check on the real export path: YOLO26n, `YOLO.export(format="engine", int8=True)` from Ultralytics
+`main` (39e0908) vs `main` + patch, calibrated on 512 of our calibration images (`fraction=0.5`), 1 build each, GTX 1650 Ti,
+TensorRT 10.15; predict on the 500-image subset at conf 0.25. "Lost" = FP32 detections with no same-class INT8 detection at IoU >= 0.5.
+Scripts in the session scratchpad only (not committed; one-off).
+
+| engine | detections >0.25 | FP32 detections lost | median inference |
+|---|---|---|---|
+| FP32 | 2,493 | — | 9.4 ms |
+| INT8, Ultralytics `main` | 2,646 | 170 (6.8%) | 3.4 ms |
+| INT8, `main` + input fix | 2,633 | 187 (7.5%) | 8.1 ms |
+
+Reading:
+- **Negative result.** The fix does not reduce objects lost on the real export (7.5% vs 6.8%, one build each, so within noise),
+  and it makes the engine 2.4x slower, almost FP32 speed.
+- Why it differs from our diagnostic: Ultralytics also pins every Sigmoid in the head to FP32, SiLU Sigmoids included. The first
+  patch (input FP16) failed to build: TensorRT fuses SiLU's Sigmoid and Mul and had no kernel for an FP32 Sigmoid feeding an FP16
+  output. The working version had to make the input FP32, which probably pushes whole head branches out of INT8 (kernels not
+  inspected). Our diagnostic ran on the raw-heads graph without those Sigmoid constraints.
+- Also: on this path INT8 makes *more* detections above 0.25 than FP32 (2,646 vs 2,493), unlike Glenn's ONNX INT8 count
+  (fewer). A count alone would hide the 6.8% lost; matching against FP32 is needed.
+- Decision: no upstream PR. The diagnosis (INT8 inputs under the FP16 rule) stands for our graph; a fix for Ultralytics' graph
+  would have to work with its FP32 Sigmoid pins, and would need speed measured. Not pursued now.
