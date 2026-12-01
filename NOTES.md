@@ -620,3 +620,64 @@ laptop timings drift).
   12 convs ≤4.1% / ≤1.7%; whole branch 6.6% / 4.2%. On fast-INT8 hardware the cost is about that share plus one Q/DQ boundary per conv.
 - Caveat: the raw-heads export keeps both heads, so absolute ms are a little higher than a deployed model's.
 Paper §4 and RESULTS fix (b) updated.
+
+### 2026-12-01 · TensorRT on the GPU · the operating-point penalty survives deployment; Ultralytics' TRT head rule doesn't fix it
+Why: every result so far executed INT8 simulated on CPU (pderrenger made the same point on ultralytics#27450). Practitioners ship
+YOLO through TensorRT. Setup: TensorRT 10.15.1.29 (pip, `--no-deps` into `.venv`, so ORT stayed 1.32.0) on the GTX 1650 Ti (Turing).
+`src/trt.py` + `--exec trt` / `--quantizer trt` in Phase 2; queue `scripts/run_trt.sh`. Sanity (`runs/2026-12-01_trtcheck-yolo26n_092757`):
+TensorRT FP32 = ORT FP32 AP to 5 decimals (o2o 0.40350 vs 0.40349).
+
+Two ways in:
+- **(i) QDQ**: the study's ORT QDQ model run by TensorRT. TensorRT rejected our recipe twice: (1) asymmetric activations
+  ("Non-zero zero point is not supported"), (2) ORT's INT32 bias quantization (DequantizeLinear on a constant). New `--act s8sym`
+  = symmetric activations + float biases. Each (i) run executes the same model simulated (emu) and on TensorRT, so recipe change
+  and kernel change are separated. Symmetric activations cost 1-2 AP more than asymmetric on both heads (post-SiLU activations are
+  mostly positive, so symmetric INT8 wastes half its codes).
+- **(ii) TensorRT calibration**: TensorRT's MinMax calibrator on the FP32 model, INT8 + FP16 flags, our 512 calibration images,
+  as Ultralytics' TensorRT <=10 exporter does; with and without its head rule (12 head output convs constrained to FP16).
+  Config names say `s8` but TensorRT activations are symmetric; the tag only reflects the default `--act`.
+
+| (500 imgs, 3 seeds) | ΔAP NMS / NMS-free | ΔF1 @ FP32 thr. | objects lost [95% CI] | runs (phase2 / phase3) |
+|---|---|---|---|---|
+| YOLO26n (i) emu | −5.02 / −6.69 | −0.025 / −0.062 | 5.9% / 13.2% [11.8, 14.8] | `_095510` / `_101616` |
+| YOLO26n (i) TensorRT | −4.41 / −6.27 | −0.024 / −0.050 | 5.2% / 12.0% [10.7, 13.4] | same |
+| YOLO26n (i) + o2oclsout, TensorRT | −4.41 / −5.50 | −0.024 / −0.033 | 5.2% / 6.5% [5.6, 7.4] | `_101933` / `_103544` |
+| YOLO26n (ii) TRT calibration | −3.56 / −3.93 | −0.011 / −0.030 | 5.0% / 9.2% [8.1, 10.4] | `_103922` / `_110011` |
+| YOLO26n (ii) + UL head rule | −3.06 / −3.52 | −0.011 / −0.033 | 4.9% / 9.4% [8.2, 10.6] | `_110201` / `_111116` |
+| YOLOv10n (i) emu | −2.66 / −3.92 | −0.036 / −0.030 | 7.2% / 7.8% | `_111305` / `_112932` |
+| YOLOv10n (i) TensorRT | −1.67 / −2.67 | −0.026 / −0.021 | 5.7% / 6.4% | same |
+| YOLOv10n (i) + o2oclsout, TensorRT | −1.67 / −2.39 | −0.026 / −0.017 | 5.7% / 4.9% | `_113247` / `_114458` |
+| YOLOv10n (ii) TRT calibration | −0.81 / −1.37 | −0.009 / −0.017 | 3.8% / 5.9% | `_114824` / `_120526` |
+| YOLOv10n (ii) + UL head rule | −0.78 / −1.29 | −0.009 / −0.018 | 3.8% / 5.9% | `_120714` / `_121640` |
+
+Reading:
+- Real kernels lose a bit less than simulation, on both heads; the head gap survives them.
+- On TensorRT's own calibration the **AP gap nearly vanishes** (YOLO26n 0.4 AP) but the **object-loss gap does not** (+4.2 pp,
+  2x YOLOv10n's +2.1 pp). That is the AP-hidden penalty of §3.1, now on the path users actually deploy.
+- Our 3-conv fix works on TensorRT (+6.8 -> +1.3 pp). Ultralytics' TensorRT head rule does not (+4.2 -> +4.5 pp), on both models.
+  Not isolated yet. Candidates: FP16 instead of FP32 for those layers; TensorRT still quantizing the convs' *input* activations
+  under a layer precision constraint; or the calibration itself. A follow-up could build (ii) with those layers in FP32.
+
+Process notes:
+- Four aborted runs, metadata only: `_093215` (failed on asymmetric activations), `_093429` (stopped by me mid-FP32),
+  `_094609` (s8sym with INT32 biases, failed on TensorRT), `_094956` (stopped by me).
+- A TensorRT engine build took ~10 min on this GPU; a shared timing cache (`weights/trt*_timing.cache`) cut later builds to ~1 min.
+- The tracked queue was reaped by Claude Code's low-memory stop at seed 1 (free RAM 0.58 GB). Its worker and bash loop survived;
+  I stopped them (identified by command line) rather than let an unapproved detached run continue. Om approved "go detached";
+  the queue resumed the run (finished steps skipped) and finished at 12:18 with no failures.
+
+### 2026-12-01 · ultralytics#27450 merged · and what the reviewers taught us
+Merged by Glenn Jocher on 2026-11-30 22:37 UTC. His full-val measurement (RTX PRO 6000, ORT 1.32, same 512 calibration images):
+INT8 mAP50-95 38.7->39.1 (n), 45.5->46.0 (s), 50.3->51.4 (m), 52.5->53.0 (l), 54.7->56.0 (x); latency same or slightly lower
+(n 3.19->3.09 ms); helps YOLO11n, segmentation and pose too. With `nms=False`, YOLO26n INT8 detections above 0.25: 17,950 -> 21,595
+(FP32 22,997), which confirms our end-to-end finding at full scale.
+He changed our branch: one shared `head_output_pattern()` in `utils/export/engine.py` for the ORT and ModelOpt paths (no duplicated
+regex, docs import it), handling of graphs without `/model.N/` names (our `if heads:` guard mattered), removed our test, re-measured
+the ONNX docs tables.
+Lessons (Glenn): (1) test a claim through the export *as it ships*, on the full validation set; (2) the default `nms=None` head did
+not show the score shift, so our penalty is about end-to-end (NMS-free) export specifically. pderrenger: our accuracy numbers came
+from float (simulated) execution, not ORT INT8 kernels — today's TensorRT run answers that.
+Fact check on one point: Glenn wrote that users get a "default U8 recipe"; in ORT 1.32 `quantize_static` defaults to QInt8 (S8)
+activations and weights, and Ultralytics passes neither, so the shipped recipe is S8 like ours (pderrenger's reading). Our own
+`src/quantize.py` docstring wrongly called U8 ORT's default; corrected.
+

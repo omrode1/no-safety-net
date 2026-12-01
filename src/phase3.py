@@ -227,7 +227,7 @@ def family_of(config: str) -> str | None:
         return None
     # Only the seed right before the exec suffix. A plain r"_s\d+_" also matches the activation type "_s8_"
     # (first Phase 3 run grouped by seed instead of averaging seeds; NOTES 2026-11-28).
-    return re.sub(r"_s\d+_(emu|real|ov)$", r"_\1", config)
+    return re.sub(r"_s\d+_(emu|real|ov|trt)$", r"_\1", config)
 
 
 # ---------------------------------------------------------------- main

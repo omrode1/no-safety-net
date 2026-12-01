@@ -1,0 +1,15 @@
+{
+  "runtime": "tensorrt 10.15.1.29",
+  "mode": "cal",
+  "source": "yolo26n_rawheads_fp32.onnx",
+  "gpu": "NVIDIA GeForce GTX 1650 Ti",
+  "calibrator": "MinMax",
+  "seed": 2,
+  "n_calib": 512,
+  "flags": [
+    "INT8",
+    "FP16"
+  ],
+  "keep_float": null,
+  "kept_layers_fp16": []
+}

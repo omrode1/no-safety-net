@@ -1,0 +1,10 @@
+{
+  "phase": "trt-check",
+  "cmd": "check",
+  "weights": "yolo26n.pt",
+  "git": {
+    "commit": "df1b91592396b43f01a312fdc471f20f77ee2b23",
+    "branch": "exp/tensorrt",
+    "dirty": true
+  }
+}

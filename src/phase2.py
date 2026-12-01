@@ -43,7 +43,7 @@ def int8_tag(cfg: dict, seed: int) -> str:
     pt = "_pt" if cfg.get("per_tensor", False) else ""  # older configs predate the flag
     wb = f"_w{cfg['weight_bits']}" if cfg.get("weight_bits", 8) < 8 else ""
     kf = f"_kf{cfg['kf_tag']}" if cfg.get("keep_float") else ""
-    kf += {"ort": "", "nncf": "_nncf", "nncf-ov": "_nncfov"}[cfg.get("quantizer", "ort")]
+    kf += {"ort": "", "nncf": "_nncf", "nncf-ov": "_nncfov", "trt": "_trtcal"}[cfg.get("quantizer", "ort")]
     return f"int8_{cfg['method']}_n{cfg['n_calib']}_{cfg['act']}{pt}{wb}{kf}{'_fout' if cfg['out_float'] else ''}_s{seed}"
 
 
@@ -74,6 +74,17 @@ def run_step(run: Path, cfg: dict, name: str) -> None:
             tag, exec_ = name.rsplit("_", 1)
             seed = int(tag.rsplit("_s", 1)[1])
             model = models / (f"{tag}.xml" if cfg.get("quantizer") == "nncf-ov" else f"{tag}.onnx")
+            if cfg.get("quantizer") == "trt":  # TensorRT's own calibration on the FP32 model (src/trt.py)
+                from src.trt import TrtRunner, build_engine
+
+                engine = models / f"{tag}.engine"
+                if not engine.exists():
+                    build_engine(fp32, engine, "cal", seed=seed, n_calib=cfg["n_calib"], keep_float=cfg.get("keep_float"))
+                recipe = json.loads(Path(str(engine) + ".json").read_text())
+                res = dump(TrtRunner(engine), ids, dumps / name, ref, k)
+                extra = {"precision": "int8", "exec": exec_, "recipe": recipe}
+                (run / "steps" / f"{name}.json").write_text(json.dumps({**extra, **res}, indent=2))
+                return
             if model.exists():
                 recipe = json.loads(Path(str(model) + ".json").read_text())
             elif cfg.get("quantizer") == "nncf-ov":  # OpenVINO-native: IR + NNCF, run with exec 'ov'
@@ -100,7 +111,15 @@ def run_step(run: Path, cfg: dict, name: str) -> None:
                 if wb_info:
                     recipe["weight_bits"] = wb_info
                     Path(str(model) + ".json").write_text(json.dumps(recipe, indent=2))
-            runner = OvRunner(model) if exec_ == "ov" else OrtRunner(model, exec_)
+            if exec_ == "trt":  # the same QDQ model, explicit quantization on TensorRT (src/trt.py)
+                from src.trt import TrtRunner, build_engine
+
+                engine = models / f"{tag}.engine"
+                if not engine.exists():
+                    recipe["trt"] = build_engine(model, engine, "qdq")
+                runner = TrtRunner(engine)
+            else:
+                runner = OvRunner(model) if exec_ == "ov" else OrtRunner(model, exec_)
             res = dump(runner, ids, dumps / name, ref, k)
             extra = {"precision": "int8", "exec": exec_, "recipe": recipe}
     (run / "steps" / f"{name}.json").write_text(json.dumps({**extra, **res}, indent=2))
@@ -150,11 +169,12 @@ def main() -> None:
     ap.add_argument("--weights", default="yolo26n.pt")
     ap.add_argument("--split", choices=["subset500", "full"], default="subset500")
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
-    ap.add_argument("--exec", nargs="+", default=["emu", "real"], choices=["emu", "real", "ov"])
-    ap.add_argument("--quantizer", default="ort", choices=["ort", "nncf", "nncf-ov"], help="PTQ toolchain")
+    ap.add_argument("--exec", nargs="+", default=["emu", "real"], choices=["emu", "real", "ov", "trt"])
+    ap.add_argument("--quantizer", default="ort", choices=["ort", "nncf", "nncf-ov", "trt"],
+                    help="PTQ toolchain ('trt': TensorRT's own MinMax calibration; needs --exec trt)")
     ap.add_argument("--method", default="minmax", choices=["minmax", "entropy", "percentile"])
     ap.add_argument("--n-calib", type=int, default=512)
-    ap.add_argument("--act", default="s8", choices=["s8", "u8"])
+    ap.add_argument("--act", default="s8", choices=["s8", "s8sym", "u8"])
     ap.add_argument("--out-float", action="store_true", help="keep head outputs float (ablation)")
     ap.add_argument("--per-tensor", action="store_true", help="per-tensor INT8 weights (harsher dose)")
     ap.add_argument("--weight-bits", type=int, default=8, help="round weights to N<8 bits before INT8 (dose)")

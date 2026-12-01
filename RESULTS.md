@@ -1,6 +1,6 @@
 # Results so far: does INT8 break NMS-free detectors differently?
 
-Status as of 2026-11-30 (evening). Full lab log: [NOTES.md](NOTES.md). Brief: [START_HERE.md](START_HERE.md).
+Status as of 2026-12-01. Full lab log: [NOTES.md](NOTES.md). Brief: [START_HERE.md](START_HERE.md).
 Do not describe any of this as "first" or "novel" (§6). Practitioner prior work on YOLO26 INT8 confidence compression exists
 (Ultralytics PR #25020, issue #24668) and must be cited; see the §8 re-check in NOTES.
 
@@ -49,11 +49,18 @@ _Table version of the figure: [headline.md](runs/2026-11-30_figures-headline_191
    (c) a label-free isotonic INT8→FP32 score map fitted on unlabeled images recovers about half, as much as re-tuning the threshold with labels.
    Cost (`runs/2026-12-01_latency_010902`): the float convs are 0.8–2.0% of a one-to-one model's MACs (branch: 4.2–6.6%); on this
    laptop CPU (ORT, no VNNI) (a)/(b) change latency by −7% to +3% vs all-INT8, but INT8 itself is slower than FP32 here.
+   Fix (b) shipped in Ultralytics' ONNX INT8 export (ultralytics#27450, merged 2026-11-30; their full val: INT8 mAP +0.4 to +1.3
+   on YOLO26 n–x; `nms=False` YOLO26n detections above 0.25: 17,950 → 21,595, FP32 22,997).
 5. **RF-DETR nano (no paired head):** INT8 costs −3.7 AP and 6.2% of objects, but threshold re-tuning recovers nothing and its
    confidence shift is small (−0.17): accuracy damage, not the YOLO26-style operating-point penalty.
+6. **TensorRT on a GPU (GTX 1650 Ti, TensorRT 10.15, nano, 500 images, 3 seeds):** the penalty survives real kernels. With TensorRT's
+   own calibration (Ultralytics' TensorRT path) the AP gap almost vanishes (YOLO26n −3.6 / −3.9) but objects lost at the FP32
+   threshold are 5.0% / **9.2%** (+4.2 pp, YOLOv10n +2.1 pp). Our 3-conv fix (FP32 in the QDQ graph) works on TensorRT
+   (+6.8 → +1.3 pp); Ultralytics' TensorRT head rule (12 convs in FP16) does not (+4.5 pp). Paper §3.5, NOTES 2026-12-01.
 
 ## Limits
-Nano and s models only; COCO only; one main toolchain (second-toolchain check: see below); MinMax calibration (Percentile/Entropy
+Nano and s models only; COCO only; TensorRT checked on nano only; end-to-end export (Ultralytics' default `nms=None` head did
+not show the shift); one main toolchain (second-toolchain check: see below); MinMax calibration (Percentile/Entropy
 did not fit in this laptop's RAM); RF-DETR nano only, without a paired control.
 
 ## Second toolchain (NNCF / OpenVINO), 500-image subset, 512 calibration images, 3 seeds

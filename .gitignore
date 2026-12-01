@@ -18,3 +18,5 @@ runs/**/models/*.bin
 queue.log
 queue.stdout
 *.log
+# TensorRT engines (regenerable; recipes *.engine.json are kept)
+*.engine

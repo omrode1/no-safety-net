@@ -2,8 +2,9 @@
 
 Defaults and why (details and evidence in NOTES.md, 2026-11-28 Phase 2 probe):
 - QDQ format, per-channel symmetric INT8 weights, ops Conv/Gemm/MatMul only (same op set as Ultralytics' INT8 export).
-- Activations **S8** (QInt8), not ORT's default U8: on CPUs without VNNI (this Ryzen 4600H), ORT's U8S8 integer
-  kernels can overflow. Real U8S8 kernels lost ~4.5 AP more than the identical model emulated in float. S8S8 and
+- Activations **S8** (QInt8), which is also quantize_static's default in ORT 1.32 (and what Ultralytics' ONNX INT8
+  export uses, since it passes no activation type). U8 is avoided on purpose: on CPUs without VNNI (this Ryzen 4600H),
+  ORT's U8S8 integer kernels can overflow. Real U8S8 kernels lost ~4.5 AP more than the identical model emulated in float. S8S8 and
   U8S8 emulate identically, so S8 changes nothing about the quantization itself and removes the artifact.
 - Calibration images: a seeded sample of the fixed train2017 pool (§3.5: never val images).
 - Never pass CalibMaxIntermediateOutputs: in ORT 1.32.0 MinMaxCalibrater.collect_data clears the buffer without
@@ -95,14 +96,19 @@ def quantize(fp32_onnx: Path, out: Path, seed: int = 0, n_calib: int = 512, meth
     target = out.with_name(out.stem + "_qout.onnx") if out_float else out
     quantize_static(str(pre), str(target), Reader(), quant_format=QuantFormat.QDQ, per_channel=per_channel,
                     nodes_to_exclude=exclude,
-                    activation_type={"s8": QuantType.QInt8, "u8": QuantType.QUInt8}[act],
+                    activation_type={"s8": QuantType.QInt8, "s8sym": QuantType.QInt8, "u8": QuantType.QUInt8}[act],
                     weight_type=QuantType.QInt8, op_types_to_quantize=["Conv", "Gemm", "MatMul"],
-                    calibrate_method=getattr(CalibrationMethod, METHODS[method]))
+                    calibrate_method=getattr(CalibrationMethod, METHODS[method]),
+                    # s8sym is the TensorRT-compatible recipe (NOTES 2026-12-01). TensorRT rejects (1) asymmetric
+                    # activations ("Non-zero zero point is not supported") and (2) ORT's INT32-quantized biases
+                    # (a DequantizeLinear on a constant). So: zero point 0 on activations, biases left in float.
+                    extra_options={"ActivationSymmetric": act == "s8sym", "QuantizeBias": act != "s8sym"})
     if out_float:
         float_outputs(target, out)
         target.unlink()
     recipe = {"source": fp32_onnx.name, "seed": seed, "n_calib": n_calib, "method": method,
               "per_channel": per_channel, "activations": act, "weights": "s8", "format": "QDQ",
+              "activation_symmetric": act == "s8sym", "bias_quantized": act != "s8sym",
               "ops": ["Conv", "Gemm", "MatMul"], "out_float": out_float,
               "keep_float": keep_float, "n_nodes_kept_float": len(exclude),
               "calib_sha1": hashlib.sha1("\n".join(names).encode()).hexdigest()}
