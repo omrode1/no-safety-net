@@ -22,9 +22,9 @@ p2() {  # label, phase2 args...
   local out dir
   if [ -n "$RESUME" ]; then  # resume once, then new runs
     dir=$RESUME; RESUME=
-    out=$($PY -m src.phase2 --resume "$dir" 2>&1 | tee /dev/stderr)
+    out=$($PY -m src.phase2 --resume "$dir" 2>&1); echo "$out"  # no tee /dev/stderr: under Git Bash it reopens (truncates) the log
   else
-    out=$($PY -m src.phase2 --no-fp16 --exec trt "$@" 2>&1 | tee /dev/stderr)
+    out=$($PY -m src.phase2 --no-fp16 --exec trt "$@" 2>&1); echo "$out"  # no tee /dev/stderr: under Git Bash it reopens (truncates) the log
     dir=$(echo "$out" | sed -n 's/^run dir: //p' | tr -d '\r')
   fi
   if ! echo "$out" | grep -q '^done ->'; then echo "!!! $label failed ($dir)"; return 1; fi

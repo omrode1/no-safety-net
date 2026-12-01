@@ -139,12 +139,16 @@ in FP16.
 | (i) QDQ, TensorRT, 3 class output convs in float | 5.2% / 6.5% | 5.7% / 4.9% |
 | (ii) TensorRT calibration | 5.0% / **9.2%** [8.1, 10.4] | 3.8% / 5.9% |
 | (ii) + Ultralytics' head rule (12 convs in FP16) | 4.9% / **9.4%** [8.2, 10.6] | 3.8% / 5.9% |
+| (ii) + 12 convs in FP32 | 2.6% / 5.0% [4.1, 5.9] | — |
+| (ii) + 12 convs in FP16, their inputs in FP16 | 2.7% / 5.0% [4.2, 5.9] | — |
 
 Real kernels lose a little less than simulation, and the head gap survives them. On TensorRT's own calibration the AP gap almost
 disappears (YOLO26n ΔAP −3.6 vs −3.9), yet the NMS-free head still loses 4.2 pp more objects at the FP32 threshold, twice
 YOLOv10n's +2.1 pp: the AP-hidden operating-point penalty of §3.1 is what survives deployment. The three-convolution fix carries
-over to TensorRT (+6.8 → +1.3 pp), but Ultralytics' FP16 head rule does not change the penalty (+4.2 → +4.5 pp). We have not
-isolated why; candidates are FP16 vs FP32 for those layers, and TensorRT still quantizing their input activations.
+over to TensorRT (+6.8 → +1.3 pp), but Ultralytics' FP16 head rule does not change the penalty (+4.2 → +4.5 pp). The reason
+is the input, not FP16: the precision constraint keeps each conv's arithmetic in FP16, but TensorRT still feeds it an INT8
+activation. Keeping those inputs in FP16 as well (or constraining the convs to FP32) halves the objects lost on both heads and
+cuts the NMS-free head's extra loss to +2.3 pp, about YOLOv10n's level, though not to zero (YOLO26n only).
 
 ## 4. Three cheap fixes
 
@@ -157,7 +161,7 @@ isolated why; candidates are FP16 vs FP32 for those layers, and TensorRT still q
    now keeps them in float (ultralytics#27450, merged 2026-11-30). Ultralytics' own full-val measurement of that change: INT8
    mAP50-95 +0.4 to +1.3 across YOLO26 n–x, and with the end-to-end head (`nms=False`), YOLO26n INT8 detections above 0.25 rise
    from 17,950 to 21,595 (FP32: 22,997). On TensorRT the fix works in FP32 inside the QDQ graph, but not as Ultralytics' FP16
-   layer constraint (§3.5).
+   layer constraint, because TensorRT still feeds those convs INT8 inputs; pinning the inputs to FP16 makes it work (§3.5).
 
 **Cost on CPU.** On our laptop CPU (Ryzen 5 4600H, ORT 1.32, real integer kernels, 1 and 4 threads), fixes 1 and 2 change latency
 by −7% to +3% relative to all-INT8 (three float convs: −2.5% to +2.3%; whole branch in FP32: −7% to −2%, faster because INT8 is slow

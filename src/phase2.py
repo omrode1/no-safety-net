@@ -79,7 +79,8 @@ def run_step(run: Path, cfg: dict, name: str) -> None:
 
                 engine = models / f"{tag}.engine"
                 if not engine.exists():
-                    build_engine(fp32, engine, "cal", seed=seed, n_calib=cfg["n_calib"], keep_float=cfg.get("keep_float"))
+                    build_engine(fp32, engine, "cal", seed=seed, n_calib=cfg["n_calib"], keep_float=cfg.get("keep_float"),
+                                 keep_dtype=cfg.get("trt_keep_dtype", "fp16"), keep_input=cfg.get("trt_keep_input", False))
                 recipe = json.loads(Path(str(engine) + ".json").read_text())
                 res = dump(TrtRunner(engine), ids, dumps / name, ref, k)
                 extra = {"precision": "int8", "exec": exec_, "recipe": recipe}
@@ -180,6 +181,8 @@ def main() -> None:
     ap.add_argument("--weight-bits", type=int, default=8, help="round weights to N<8 bits before INT8 (dose)")
     ap.add_argument("--keep-float", default=None, help="regex: nodes kept in FP32 (mixed precision)")
     ap.add_argument("--kf-tag", default=None, help="short name for --keep-float in config names, e.g. o2ocls")
+    ap.add_argument("--trt-keep-dtype", default="fp16", choices=["fp16", "fp32"], help="--quantizer trt: kept layers' dtype")
+    ap.add_argument("--trt-keep-input", action="store_true", help="--quantizer trt: kept layers' inputs also float")
     ap.add_argument("--no-fp16", action="store_true")
     ap.add_argument("--k", type=int, default=300)
     ap.add_argument("--resume", type=Path, help="continue an existing run dir (its config wins)")
