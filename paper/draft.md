@@ -129,8 +129,15 @@ quantized in our pipeline, keeping Sigmoid in higher precision (as in Ultralytic
    penalty on full val (objects lost 3.4% vs 3.5% for the NMS head; ΔAP −2.02, now better than the NMS head's −2.29) and on YOLO26s
    full val (extra loss +4.0 → +0.8 pp; ΔAP −2.07 vs the NMS head's −2.48).
 2. **Keep the head's output convolutions in float.** Three convolutions on YOLO26n (or all twelve, matching Ultralytics' TensorRT
-   rule) remove about 80% of the extra object loss (§3.4), at almost no INT8 speed cost. Ultralytics' ONNX INT8 export currently
-   quantizes them.
+   rule) remove about 80% of the extra object loss (§3.4). They are 2.0% of a one-to-one YOLO26n's multiply-accumulates and 0.8%
+   of YOLO26s's, so the speed cost is bounded by compute share plus a Q/DQ boundary per conv. Ultralytics' ONNX INT8 export
+   currently quantizes them.
+
+**Cost on CPU.** On our laptop CPU (Ryzen 5 4600H, ORT 1.32, real integer kernels, 1 and 4 threads), fixes 1 and 2 change latency
+by −7% to +3% relative to all-INT8 (three float convs: −2.5% to +2.3%; whole branch in FP32: −7% to −2%, faster because INT8 is slow
+here). The baseline caveat matters more: on this CPU, which has no VNNI, INT8 is slower than FP32 everywhere (S8 activations,
+as in the study: 1.7–2.4× slower; U8 activations, ORT's fast path: 1.3–1.7×). So this CPU bounds the cost of the fixes from above
+only weakly; on hardware where INT8 is fast, the bound is the compute share above.
 3. **Label-free score alignment.** Run FP32 and INT8 on unlabeled images, pair their detections by anchor and class, and fit a monotone
    (isotonic) map from INT8 to FP32 scores; then reuse the FP32 threshold. This recovers about half of YOLO26n's F1 loss (−0.031 →
    −0.015; per-tensor −0.060 → −0.031), as much as re-tuning the threshold with labels. Per-class maps overfit.
@@ -144,6 +151,7 @@ quantized in our pipeline, keeping Sigmoid in higher precision (as in Ultralytic
 - OpenVINO's INT8 runtime damaged the one-to-many *box* branch (YOLO26n NMS head −13.5 AP), so it could not be used for the head
   comparison. Its ONNX frontend also mis-executed NNCF's QDQ model (AP ≈ 0). Both are recorded as toolchain effects.
 - Simulated INT8 on CPU. Accelerator INT8 (TensorRT, NPUs) may quantize head outputs or Sigmoid differently.
+  Latency was measured only on one non-VNNI laptop CPU, where INT8 is slower than FP32.
 
 ## 6. Related work
 
