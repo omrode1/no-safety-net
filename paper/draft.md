@@ -13,7 +13,7 @@ NMS-free heads differently from conventional one-to-many heads with NMS. Both he
 backbone, so we quantize one graph and compare INT8 with FP32 for each head, paired, on COCO val2017. Across YOLO26 and YOLOv10
 (nano and small), two PTQ algorithms (ONNX Runtime MinMax, NNCF) and three calibration seeds, INT8 lowers the one-to-one head's
 class logits 3.5–8× more than the one-to-many head's. Box geometry is not damaged more, and under MinMax calibration no
-duplicate detections leak (under Entropy calibration they do, §3.6).
+duplicate detections leak (under Entropy calibration they do, and keeping the one-to-one class branch in FP32 stops them, §3.6).
 On YOLO26n this confidence drop causes a deployment loss that AP largely hides. At a confidence threshold tuned on FP32,
 the NMS-free head loses 8.4% of the objects FP32 detected, against 3.5% for the NMS head, while its AP loss is only 1.7× larger.
 The effect on YOLOv10n is about a third as large. We trace the loss to the quantization of the one-to-one class branch's
@@ -174,6 +174,8 @@ TensorRT's 2048 bins instead.
 | YOLOv10n MinMax | −1.50 / −1.82 | 3.9% / 4.5% | 0.27 → 0.31 |
 | YOLOv10n Percentile | −0.95 / −0.96 | 2.7% / 3.3% | 0.27 → 0.30 |
 | YOLOv10n Entropy | −2.25 / **−7.71** | 8.0% / 7.9% | 0.27 → **2.32** |
+| YOLO26n Entropy, one-to-one class branch FP32 | −3.60 / −3.02 | 8.0% / 7.3% | 0.30 → 0.29 |
+| YOLOv10n Entropy, one-to-one class branch FP32 | −2.25 / −2.12 | 8.0% / 6.8% | 0.27 → 0.32 |
 
 Percentile is the better calibrator, at about half of MinMax's AP loss. On YOLO26n it removes the AP gap between the heads
 but not the object-loss gap (+2.9 pp, CIs apart): the AP-hidden penalty again. Entropy clips about half of each activation's
@@ -182,6 +184,12 @@ YOLOv10n, where its AP falls 7.7 points against 2.3 for the NMS head. The runner
 under MinMax), consistent with clipping capping the top logit so that neighbours reach it; without NMS, both survive. The
 NMS-free penalty is therefore not a MinMax artefact, but its form depends on the calibrator: lost objects at moderate
 damage, duplicates under range clipping.
+
+Both forms have the same source. Keeping the one-to-one class branch in FP32 (the 15-conv fix of §4) under Entropy
+calibration stops the leak on both models (Δ duplicates/image −0.00 [−0.07, +0.06] on YOLO26n and +0.04 [−0.01, +0.10] on
+YOLOv10n, from +0.51 and +2.05), the runner-up's score no longer rises (Δ ≈ 0), and YOLOv10n's NMS-free ΔAP returns from −7.7
+to −2.1, level with the NMS head. Objects lost stay near 7% for both heads: Entropy's clipping elsewhere in the network
+costs both heads alike, and the class-branch fix does not address it.
 
 ## 4. Three cheap fixes
 
@@ -210,7 +218,7 @@ only weakly; on hardware where INT8 is fast, the bound is the compute share abov
 - Two model families, nano and small sizes, COCO only. RF-DETR nano is reported separately (Appendix A) because it has no NMS head
   to pair with.
 - Percentile and Entropy calibration (§3.6) were run on the 500-image subset for nano models only, and the fixes of §4 were
-  tested under MinMax only.
+  tested under MinMax only, except the class-branch fix, also tested under Entropy.
 - Mechanism analyses use a 500-image subset; the subset under-resolved YOLOv10n's small penalty, which full val revealed.
 - OpenVINO's INT8 runtime damaged the one-to-many *box* branch (YOLO26n NMS head −13.5 AP), so it could not be used for the head
   comparison. Its ONNX frontend also mis-executed NNCF's QDQ model (AP ≈ 0). Both are recorded as toolchain effects.

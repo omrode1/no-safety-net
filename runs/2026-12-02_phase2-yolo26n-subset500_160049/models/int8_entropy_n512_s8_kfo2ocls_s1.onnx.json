@@ -1,0 +1,24 @@
+{
+  "source": "yolo26n_rawheads_fp32.onnx",
+  "seed": 1,
+  "n_calib": 512,
+  "method": "entropy",
+  "per_channel": true,
+  "activations": "s8",
+  "weights": "s8",
+  "format": "QDQ",
+  "activation_symmetric": false,
+  "bias_quantized": true,
+  "ops": [
+    "Conv",
+    "Gemm",
+    "MatMul"
+  ],
+  "out_float": false,
+  "keep_float": "^/one2one_cv3[.]",
+  "n_nodes_kept_float": 39,
+  "histograms": "streaming, 2 passes (src.quantize.streaming_histograms)",
+  "hist_bins": 2048,
+  "percentile": null,
+  "calib_sha1": "0cf7cfe2d684706bc7c4f77509110527dbda4bd7"
+}
