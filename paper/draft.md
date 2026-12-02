@@ -1,9 +1,10 @@
 # INT8 Quantization Hits the One-to-One Head: A Paired Study of NMS-Free Detectors
 
-*Draft v0.5, 2026-12-02. Numbers link to run directories in github.com/omrode1/no-safety-net.*
+*Draft v0.6, 2026-12-02. Numbers link to run directories in github.com/omrode1/no-safety-net.*
 
 <!-- Authors: do not describe this work as "first" or "novel" (see START_HERE §6 and the §8 re-check in NOTES.md). -->
 <!-- PDF: python paper/build_pdf.py (needs `pip install markdown` and Microsoft Edge). -->
+
 ## Abstract
 
 End-to-end detectors such as YOLOv10 and YOLO26 drop non-maximum suppression (NMS) by training a one-to-one head whose top
@@ -16,6 +17,9 @@ On YOLO26n this confidence drop causes a deployment loss that AP largely hides. 
 the NMS-free head loses 8.4% of the objects FP32 detected, against 3.5% for the NMS head, while its AP loss is only 1.7× larger.
 The effect on YOLOv10n is about a third as large. We trace the loss to the quantization of the one-to-one class branch's
 convolutions. Keeping those 15 of 126 convolutions in FP32 removes the penalty. A label-free score alignment recovers about half of it.
+The penalty survives deployment on a GPU: with TensorRT's own INT8 calibration, YOLO26n's AP gap between the heads almost
+vanishes, yet the NMS-free head still loses 9.2% of FP32's objects against 5.0% for the NMS head. Keeping the head's output
+convolutions in float helps on TensorRT only if their input activations also leave INT8.
 
 ## 1. Motivation
 
@@ -25,7 +29,7 @@ noise acts directly on scores. An NMS-based head can absorb some score noise bec
 their exact scores. A one-to-one head has no such fallback. Practitioners have reported INT8 "confidence compression" on YOLO26
 (Ultralytics issue #24668: the INT8 F1 peak moves from confidence 0.33 to 0.09 while mAP stays healthy) and have mitigated it
 by keeping the final Sigmoid out of INT8 (Ultralytics PR #25020). We measure the effect in a controlled, paired way, ask what
-it costs at deployment, and locate where in the network it arises.
+it costs at deployment, locate where in the network it arises, and check that it survives real INT8 kernels (TensorRT, §3.5).
 
 **Predictions tested** (fixed before the experiments, START_HERE §1). P1: box drift is small and similar for both heads.
 P2: the per-object score gap shrinks and duplicate errors rise for the NMS-free head. P3: FP32↔INT8 rank agreement is lower for
