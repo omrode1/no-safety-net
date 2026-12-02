@@ -20,3 +20,5 @@ queue.stdout
 *.log
 # TensorRT engines (regenerable; recipes *.engine.json are kept)
 *.engine
+paper/draft.pdf
+paper/draft.html
