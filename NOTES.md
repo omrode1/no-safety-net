@@ -748,3 +748,50 @@ Reading:
   (fewer). A count alone would hide the 6.8% lost; matching against FP32 is needed.
 - Decision: no upstream PR. The diagnosis (INT8 inputs under the FP16 rule) stands for our graph; a fix for Ultralytics' graph
   would have to work with its FP32 Sigmoid pins, and would need speed measured. Not pursued now.
+
+### 2026-12-02 · Calibrator sweep: Percentile and Entropy (streaming histograms) · penalty shrinks, survives; Entropy leaks duplicates
+Why: every ORT result so far used MinMax. ORT's Percentile/Entropy calibrators hold all calibration activations in RAM
+(HistogramCalibrater.collect_data), so they never ran on this laptop. Reviewers would ask whether the penalty is a MinMax
+artefact (Phase 2 surprise, 2026-11-28: "MinMax-512 may be the worst setting").
+
+How (`src/quantize.py: streaming_histograms`, `scripts/run_calib_methods.sh`):
+- Two passes over the calibration images, one image in RAM: pass 1 records each tensor's global min/max and min/max of |x|;
+  pass 2 feeds ORT's own HistogramCollector, seeded with empty histograms over exactly the bins the in-memory path would build.
+  Check (`python -m src.quantize`, 8 images, where the in-memory path fits): calibrated ranges identical on all 248 tensors
+  (relative difference 0.0) for Percentile, Entropy and Entropy-2048. A first, single-pass version (bins sized on the first
+  image, then grown) matched Percentile (median 0.01%) but not Entropy (median 11%, max 63%), hence the second pass.
+- **ORT finding:** through `quantize_static`, Entropy is exactly MinMax. Its defaults are 128 histogram bins and 128 quantized
+  bins, so the KL search has one candidate (the full range), which ORT then clips to the tensor's [min, max]; quantize_static
+  exposes no option to change the bin count. We run Entropy with 2048 bins (TensorRT's setting); on 8 YOLO26n images it then
+  keeps a median 47% of each tensor's range. Worth adding to the ORT upstream report (issue #9), Om's call.
+- Percentile: ORT defaults (99.999th percentile of |x|, 2048 bins, symmetric). Both histogram methods give symmetric
+  activation ranges; MinMax gives asymmetric ones. Same 512 images, 3 seeds, emulated INT8, 500-image subset as the MinMax runs.
+
+| (500 imgs, 3 seeds) | ΔAP NMS / NMS-free | ΔF1 @ FP32 thr. | objects lost [95% CI] | gap | Δ dupes/img NMS-free | runs (phase2 / phase3) |
+|---|---|---|---|---|---|---|
+| YOLO26n MinMax-512 | −3.48 / −4.03 | −0.006 / −0.031 | 2.9% / 8.1% | +5.2 pp | −0.06 | `_184632` (phase3) |
+| YOLO26n Percentile | −1.88 / −1.83 | −0.007 / −0.013 | 2.0% [1.5, 2.7] / 4.9% [4.0, 5.8] | +2.9 pp | −0.04 | `_110115` / `_112441` |
+| YOLO26n Entropy-2048 | −3.60 / −5.03 | −0.034 / −0.054 | 8.0% [6.8, 9.4] / 7.8% [6.6, 9.0] | −0.2 pp | **+0.51** (ref 0.30) | `_112638` / `_115720` |
+| YOLOv10n MinMax-512 | −1.50 / −1.82 | −0.015 / −0.016 | 3.9% / 4.5% | +0.6 pp | +0.04 | `_193045` (phase3) |
+| YOLOv10n Percentile | −0.95 / −0.96 | −0.007 / −0.009 | 2.7% [2.1, 3.5] / 3.3% [2.6, 4.2] | +0.6 pp | +0.02 | `_115907` / `_122203` |
+| YOLOv10n Entropy-2048 | −2.25 / **−7.71** | −0.042 / **−0.121** | 8.0% [6.7, 9.2] / 7.9% [6.8, 9.1] | −0.1 pp | **+2.05** (ref 0.27) | `_122350` / `_125511` |
+
+Reading:
+- **Percentile is the better calibrator** (about half MinMax's AP loss on both models). On YOLO26n it erases the AP gap
+  between heads (−1.88 / −1.83) but not the object-loss gap (+2.9 pp, CIs apart): the AP-hidden penalty again, as on
+  TensorRT calibration. YOLOv10n stays small (+0.6 pp, CIs overlap), as under MinMax.
+- **Entropy (KL, 2048 bins) clips hard** (median 53% of each range cut) and damages both heads: the NMS head loses 8% of
+  objects too, so the object-loss gap vanishes. But the NMS-free head breaks in a different way: **duplicates leak**.
+  Duplicates per image at the operating threshold rise by +2.05 on YOLOv10n (from 0.27) and +0.51 on YOLO26n (from 0.30);
+  TIDE's Dupe error +6.7 / +2.3; the NMS head's duplicates do not rise (NMS removes them). The one-to-one head's
+  top-vs-runner-up score gap shrinks from 0.35 to 0.18 (YOLOv10n) and the runner-up's score *rises* (+0.09; under MinMax
+  it barely moved, −0.003). So P2 as written (duplicates rise for NMS-free), refuted under MinMax, holds under Entropy
+  calibration, most strongly on YOLOv10n.
+- Likely mechanism (inferred, not traced): clipping the one-to-one class branch's activations caps the top prediction's
+  logit, so neighbours that FP32 kept below it reach similar scores, and without NMS both survive. This matches the
+  Synaptics model card's "tied duplicate boxes from saturated INT8 outputs".
+- So the NMS-free penalty is not a MinMax artefact, but its form depends on the calibrator: lost objects at moderate
+  damage (MinMax, Percentile, TensorRT), duplicates under range clipping (Entropy).
+- Not done: Entropy at other bin counts; full val; s models; the keep-FP32 fixes under Entropy.
+
+Process: one queue run, 11:01–12:57, no failures; Claude Code's memory reaper was off (CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1).
