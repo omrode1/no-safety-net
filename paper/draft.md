@@ -12,7 +12,8 @@ prediction must stay above its suppressed neighbours. We ask whether INT8 post-t
 NMS-free heads differently from conventional one-to-many heads with NMS. Both heads live in the same checkpoint and share the
 backbone, so we quantize one graph and compare INT8 with FP32 for each head, paired, on COCO val2017. Across YOLO26 and YOLOv10
 (nano and small), two PTQ algorithms (ONNX Runtime MinMax, NNCF) and three calibration seeds, INT8 lowers the one-to-one head's
-class logits 3.5–8× more than the one-to-many head's. Box geometry is not damaged more, and no duplicate detections leak.
+class logits 3.5–8× more than the one-to-many head's. Box geometry is not damaged more, and under MinMax calibration no
+duplicate detections leak (under Entropy calibration they do, §3.6).
 On YOLO26n this confidence drop causes a deployment loss that AP largely hides. At a confidence threshold tuned on FP32,
 the NMS-free head loses 8.4% of the objects FP32 detected, against 3.5% for the NMS head, while its AP loss is only 1.7× larger.
 The effect on YOLOv10n is about a third as large. We trace the loss to the quantization of the one-to-one class branch's
@@ -87,7 +88,8 @@ about a third of the size (n: +1.4 pp, s: +1.2 pp).
 - **Boxes (P1, supported).** IoU between FP32 and INT8 boxes at the same anchor is 0.94–0.96, equal for both heads.
 - **Duplicates (P2 as written, refuted).** TIDE's duplicate error and the number of duplicate detections at the operating threshold
   do not rise for the NMS-free head; they fall (−0.08 duplicates/image on YOLO26n, full val). The score gap shrinks because the top
-  prediction loses confidence, while the runner-up's score barely moves (Δ top-2 score ≈ −0.003).
+  prediction loses confidence, while the runner-up's score barely moves (Δ top-2 score ≈ −0.003). This holds for MinMax and
+  Percentile calibration; Entropy calibration does make duplicates leak (§3.6).
 - **Ranking (P3, not supported).** A lower Kendall τ for NMS-free over each head's top-100 was an artefact of very different numbers
   of relevant anchors (~12 vs ~82 per image). With equal set sizes, NMS-free top-10 rankings are *more* stable (τ 0.49 vs 0.35 on YOLO26n).
 - **Calibration of survivors (P4, not supported).** ΔD-ECE and ΔLaECE₀ CIs include zero for both heads: detections that stay above
@@ -155,6 +157,32 @@ is the input, not FP16: the precision constraint keeps each conv's arithmetic in
 activation. Keeping those inputs in FP16 as well (or constraining the convs to FP32) halves the objects lost on both heads and
 cuts the NMS-free head's extra loss to +2.3 pp, about YOLOv10n's level, though not to zero (YOLO26n only).
 
+### 3.6 Other calibrators
+
+All ORT results above use MinMax ranges. We repeated the 500-image comparison with ORT's Percentile (99.999th percentile of
+|x|) and Entropy (KL divergence) calibrators, 512 images and 3 seeds each. ORT holds every calibration image's activations in
+memory for these, so we stream them through ORT's own histogram code in two passes (one image in memory; calibrated ranges
+identical to the in-memory path on all 248 tensors of a test set). Through `quantize_static`, ORT's Entropy defaults (128
+histogram bins for 128 quantized bins) leave its search a single candidate, the full range, so it equals MinMax; we use
+TensorRT's 2048 bins instead.
+
+| | ΔAP NMS / NMS-free | objects lost, NMS / NMS-free | duplicates per image, NMS-free (FP32 → INT8) |
+|---|---|---|---|
+| YOLO26n MinMax | −3.48 / −4.03 | 2.9% / **8.1%** | 0.30 → 0.23 |
+| YOLO26n Percentile | −1.88 / −1.83 | 2.0% / **4.9%** [4.0, 5.8] | 0.30 → 0.25 |
+| YOLO26n Entropy | −3.60 / −5.03 | 8.0% / 7.8% | 0.30 → **0.81** |
+| YOLOv10n MinMax | −1.50 / −1.82 | 3.9% / 4.5% | 0.27 → 0.31 |
+| YOLOv10n Percentile | −0.95 / −0.96 | 2.7% / 3.3% | 0.27 → 0.30 |
+| YOLOv10n Entropy | −2.25 / **−7.71** | 8.0% / 7.9% | 0.27 → **2.32** |
+
+Percentile is the better calibrator, at about half of MinMax's AP loss. On YOLO26n it removes the AP gap between the heads
+but not the object-loss gap (+2.9 pp, CIs apart): the AP-hidden penalty again. Entropy clips about half of each activation's
+range and damages both heads alike in objects lost, but the NMS-free head fails differently: duplicates leak, most on
+YOLOv10n, where its AP falls 7.7 points against 2.3 for the NMS head. The runner-up's score rises (+0.09 on YOLOv10n; ≈ 0
+under MinMax), consistent with clipping capping the top logit so that neighbours reach it; without NMS, both survive. The
+NMS-free penalty is therefore not a MinMax artefact, but its form depends on the calibrator: lost objects at moderate
+damage, duplicates under range clipping.
+
 ## 4. Three cheap fixes
 
 1. **Mixed precision for one branch.** Keeping the one-to-one class branch (15 of 126 convolutions in YOLO26n) in FP32 removes the
@@ -181,7 +209,8 @@ only weakly; on hardware where INT8 is fast, the bound is the compute share abov
 
 - Two model families, nano and small sizes, COCO only. RF-DETR nano is reported separately (Appendix A) because it has no NMS head
   to pair with.
-- MinMax calibration only for ORT. Percentile and Entropy calibrators need a streaming implementation on this hardware.
+- Percentile and Entropy calibration (§3.6) were run on the 500-image subset for nano models only, and the fixes of §4 were
+  tested under MinMax only.
 - Mechanism analyses use a 500-image subset; the subset under-resolved YOLOv10n's small penalty, which full val revealed.
 - OpenVINO's INT8 runtime damaged the one-to-many *box* branch (YOLO26n NMS head −13.5 AP), so it could not be used for the head
   comparison. Its ONNX frontend also mis-executed NNCF's QDQ model (AP ≈ 0). Both are recorded as toolchain effects.

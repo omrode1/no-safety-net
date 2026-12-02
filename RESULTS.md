@@ -59,11 +59,16 @@ _Table version of the figure: [headline.md](runs/2026-11-30_figures-headline_191
    (+6.8 → +1.3 pp); Ultralytics' TensorRT head rule (12 convs in FP16) does not (+4.5 pp), because TensorRT still feeds those
    convs INT8 activations. Keeping their inputs in FP16 too halves objects lost on both heads (YOLO26n 2.7% / 5.0%, +2.3 pp);
    FP32 convs do the same. Paper §3.5, NOTES 2026-12-01.
+7. **Other calibrators (ORT Percentile and Entropy, nano, 500 images, 3 seeds):** the penalty is not a MinMax artefact.
+   Percentile halves the AP loss and erases YOLO26n's AP gap between heads, but objects lost stay 2.0% / **4.9%** (+2.9 pp;
+   YOLOv10n +0.6 pp). Entropy (2048 bins; ORT's default 128 bins make it identical to MinMax) clips hard and both heads lose
+   ~8% of objects, but the NMS-free head **leaks duplicates**: +2.05 per image on YOLOv10n (ΔAP −7.7 vs −2.3), +0.51 on YOLO26n.
+   Paper §3.6, NOTES 2026-12-02.
 
 ## Limits
 Nano and s models only; COCO only; TensorRT checked on nano only; end-to-end export (Ultralytics' default `nms=None` head did
-not show the shift); one main toolchain (second-toolchain check: see below); MinMax calibration (Percentile/Entropy
-did not fit in this laptop's RAM); RF-DETR nano only, without a paired control.
+not show the shift); one main toolchain (second-toolchain check: see below); Percentile/Entropy calibration on nano and the 500-image
+subset only; RF-DETR nano only, without a paired control.
 
 ## Second toolchain (NNCF / OpenVINO), 500-image subset, 512 calibration images, 3 seeds
 | | ΔAP NMS / NMS-free | ΔF1 @ FP32 thr. | objects lost | Δlogit FP32 top-1 | median shift, confident TPs |
