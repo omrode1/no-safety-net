@@ -63,7 +63,8 @@ _Table version of the figure: [headline.md](runs/2026-11-30_figures-headline_191
    Percentile halves the AP loss and erases YOLO26n's AP gap between heads, but objects lost stay 2.0% / **4.9%** (+2.9 pp;
    YOLOv10n +0.6 pp). Entropy (2048 bins; ORT's default 128 bins make it identical to MinMax) clips hard and both heads lose
    ~8% of objects, but the NMS-free head **leaks duplicates**: +2.05 per image on YOLOv10n (ΔAP −7.7 vs −2.3), +0.51 on YOLO26n.
-   Paper §3.6, NOTES 2026-12-02.
+   Keeping the one-to-one class branch in FP32 stops the leak (+0.51 / +2.05 → −0.00 / +0.04 per image; YOLOv10n NMS-free
+   ΔAP −7.7 → −2.1), so both forms of the penalty come from that branch. Paper §3.6, NOTES 2026-12-02.
 
 ## Limits
 Nano and s models only; COCO only; TensorRT checked on nano only; end-to-end export (Ultralytics' default `nms=None` head did

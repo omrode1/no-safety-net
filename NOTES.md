@@ -795,3 +795,30 @@ Reading:
 - Not done: Entropy at other bin counts; full val; s models; the keep-FP32 fixes under Entropy.
 
 Process: one queue run, 11:01–12:57, no failures; Claude Code's memory reaper was off (CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1).
+
+### 2026-12-02 · Entropy + one-to-one class branch FP32: the duplicate leak stops
+Question: under 2048-bin Entropy calibration the NMS-free head leaks duplicates (entry above). Is that the same class-branch
+damage as the MinMax confidence drop, or something else (box branch, backbone)? Test: Entropy as above, but keep the one-to-one
+class branch (`^/one2one_cv3[.]`, tag `o2ocls`) in FP32. Script `scripts/run_entropy_clsbranch.sh`; 512 images, 3 seeds,
+emulated INT8, 500-image subset. The NMS head's numbers are identical to plain Entropy (its graph is unchanged), a sanity check.
+
+| (500 imgs, 3 seeds), NMS-free head | ΔAP | ΔF1 @ FP32 thr. | objects lost [95% CI] | Δ dupes/img [95% CI] | Δ runner-up score | runs (phase2 / phase3) |
+|---|---|---|---|---|---|---|
+| YOLO26n Entropy | −5.03 | −0.054 | 7.8% [6.6, 9.0] | +0.51 [+0.40, +0.63] | +0.037 | `_112638` / `_115720` |
+| YOLO26n Entropy + o2ocls FP32 | −3.02 | −0.027 | 7.3% [6.1, 8.4] | −0.00 [−0.07, +0.06] | −0.002 | `_160049` / `_163248` |
+| YOLOv10n Entropy | −7.71 | −0.121 | 7.9% [6.8, 9.1] | +2.05 [+1.74, +2.37] | +0.089 | `_122350` / `_125511` |
+| YOLOv10n Entropy + o2ocls FP32 | −2.12 | −0.034 | 6.8% [5.7, 8.1] | +0.04 [−0.01, +0.10] | −0.001 | `_163440` / `_170524` |
+NMS head under Entropy (both rows per model): YOLO26n ΔAP −3.60, 8.0% lost; YOLOv10n −2.25, 8.0% lost.
+
+Reading:
+- **The leak comes from the one-to-one class branch.** Keeping its 15 convs in FP32 removes the extra duplicates on both
+  models (CIs include 0) and the runner-up's score stops rising. YOLOv10n's NMS-free ΔAP goes from −7.7 to −2.1, level with
+  the NMS head (−2.25); YOLO26n's NMS-free head now loses less AP than its NMS head (−3.0 vs −3.6).
+- So both forms of the NMS-free penalty (lost objects under MinMax/Percentile/TensorRT, duplicates under Entropy) have one
+  source, and one fix covers both. This supports the mechanism guessed in the entry above (clipped class logits let neighbours
+  tie with the top prediction), though the trace through individual anchors was not done.
+- **What the fix does not cover:** objects lost stay ~7% on the NMS-free head and 8% on the NMS head. Entropy's clipping in
+  the shared backbone and the box branches costs both heads alike; that is calibrator damage, not head-specific.
+- Not done: same test on the s models or full val; Entropy at other bin counts.
+
+Process: tracked background run, 16:00–17:07, no failures.
