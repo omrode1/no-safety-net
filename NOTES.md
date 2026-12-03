@@ -822,3 +822,29 @@ Reading:
 - Not done: same test on the s models or full val; Entropy at other bin counts.
 
 Process: tracked background run, 16:00–17:07, no failures.
+
+### 2026-12-03 · Entropy + class branch on the s models: replicates; YOLO26s plain Entropy trips the 10-AP stop
+Same test as 2026-12-02 on YOLO26s and YOLOv10s. The s models had no Entropy baseline, so plain Entropy ran too.
+`bash scripts/run_entropy_clsbranch.sh <log> "yolo26s.pt yolov10s.pt" "plain o2ocls"` (script now takes models and
+variants). 512 images, 3 seeds, emulated INT8, 500-image subset. Tracked background run 10:04–13:15.
+
+**§6 stop.** YOLO26s plain Entropy, seed 0: NMS-free head −12.22 AP (NMS head −5.13), so phase2 stopped before seeds 1–2.
+Diagnosis (no new INT8 run): Phase 3 on the seed-0 dumps (`_100459` → `_131544`). Box drift is equal for both heads
+(IoU 0.93 vs 0.91); the NMS-free head's duplicates rise +0.86 per image [+0.71, +1.04]. So the drop is the Entropy duplicate
+leak, larger on this model, not a pipeline fault. The fixed run on the same seed loses 5.64 AP. Seeds 1–2 of plain Entropy
+were not run; doing so means running past the stop rule, Om's call.
+
+| (500 imgs) NMS / NMS-free | seeds | ΔAP | ΔF1 @ FP32 thr. | objects lost | dupes/img FP32 → INT8, NMS-free [Δ 95% CI] | runs (phase2 / phase3) |
+|---|---|---|---|---|---|---|
+| YOLO26s Entropy | 1 | −5.13 / **−12.22** | −0.070 / −0.137 | 14.4% / 16.7% | 0.25 → **1.10** [+0.71, +1.04] | `_100459` / `_131544` |
+| YOLO26s Entropy + o2ocls FP32 | 3 | −5.27 / −5.92 | −0.065 / −0.080 | 13.8% / 15.6% | 0.25 → 0.11 [−0.20, −0.07] | `_102635` / `_112318` |
+| YOLOv10s Entropy | 3 | −2.56 / **−5.81** | −0.030 / −0.095 | 8.3% / 8.5% | 0.19 → **1.38** [+1.02, +1.36] | `_112508` / `_121824` |
+| YOLOv10s Entropy + o2ocls FP32 | 3 | −2.56 / −1.44 | −0.030 / −0.032 | 8.3% / 7.4% | 0.19 → 0.17 [−0.08, +0.02] | `_122013` / `_131337` |
+
+Reading:
+- **Replicates on s.** Plain Entropy leaks NMS-free duplicates on both s models; keeping the one-to-one class branch in
+  FP32 removes the leak and the runner-up's score stops rising (YOLOv10s Δ top-2 +0.092 → −0.003; YOLO26s +0.062 → −0.010).
+  With the fix the NMS-free head loses less AP than the NMS head on YOLOv10s (−1.4 vs −2.6) and about as much on YOLO26s.
+- **YOLO26s is the worst case for Entropy overall:** both heads lose 14–16% of objects even with the fix. That part is
+  Entropy clipping in shared layers, as on nano, but stronger.
+- Open: YOLO26s plain Entropy seeds 1–2 (needs a guardrail override); full val.

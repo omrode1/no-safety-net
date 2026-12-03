@@ -176,6 +176,10 @@ TensorRT's 2048 bins instead.
 | YOLOv10n Entropy | −2.25 / **−7.71** | 8.0% / 7.9% | 0.27 → **2.32** |
 | YOLO26n Entropy, one-to-one class branch FP32 | −3.60 / −3.02 | 8.0% / 7.3% | 0.30 → 0.29 |
 | YOLOv10n Entropy, one-to-one class branch FP32 | −2.25 / −2.12 | 8.0% / 6.8% | 0.27 → 0.32 |
+| YOLO26s Entropy (seed 0 only, see text) | −5.13 / **−12.22** | 14.4% / 16.7% | 0.25 → **1.10** |
+| YOLO26s Entropy, one-to-one class branch FP32 | −5.27 / −5.92 | 13.8% / 15.6% | 0.25 → 0.11 |
+| YOLOv10s Entropy | −2.56 / **−5.81** | 8.3% / 8.5% | 0.19 → **1.38** |
+| YOLOv10s Entropy, one-to-one class branch FP32 | −2.56 / −1.44 | 8.3% / 7.4% | 0.19 → 0.17 |
 
 Percentile is the better calibrator, at about half of MinMax's AP loss. On YOLO26n it removes the AP gap between the heads
 but not the object-loss gap (+2.9 pp, CIs apart): the AP-hidden penalty again. Entropy clips about half of each activation's
@@ -190,6 +194,14 @@ calibration stops the leak on both models (Δ duplicates/image −0.00 [−0.07,
 YOLOv10n, from +0.51 and +2.05), the runner-up's score no longer rises (Δ ≈ 0), and YOLOv10n's NMS-free ΔAP returns from −7.7
 to −2.1, level with the NMS head. Objects lost stay near 7% for both heads: Entropy's clipping elsewhere in the network
 costs both heads alike, and the class-branch fix does not address it.
+
+The s models repeat this. On YOLOv10s, Entropy leaks +1.19 duplicates per image [+1.02, +1.36] and costs the NMS-free head
+5.8 AP against 2.6 for the NMS head; with the class branch in FP32 the leak is gone (−0.03 [−0.08, +0.02]) and the NMS-free
+head loses less AP than the NMS head (−1.4). On YOLO26s, plain Entropy hit our 10-AP stop rule after the first seed: the
+NMS-free head lost 12.2 AP, against 5.1 for the NMS head, with +0.86 duplicates per image [+0.71, +1.04] and equal box drift
+(IoU 0.93 vs 0.91). We did not run seeds 1–2 past the stop rule. With the class branch in FP32 (3 seeds) the NMS-free loss is
+5.9 AP (seed 0: 5.6), duplicates fall (−0.14), and the two heads are level; the rest is Entropy damage to both heads, which
+is larger on YOLO26s (14–16% of objects lost) than on any other model.
 
 ## 4. Three cheap fixes
 
@@ -217,8 +229,9 @@ only weakly; on hardware where INT8 is fast, the bound is the compute share abov
 
 - Two model families, nano and small sizes, COCO only. RF-DETR nano is reported separately (Appendix A) because it has no NMS head
   to pair with.
-- Percentile and Entropy calibration (§3.6) were run on the 500-image subset for nano models only, and the fixes of §4 were
-  tested under MinMax only, except the class-branch fix, also tested under Entropy.
+- Percentile and Entropy calibration (§3.6) were run on the 500-image subset only (Percentile on nano only; YOLO26s Entropy
+  without the fix on one seed), and the fixes of §4 were tested under MinMax only, except the class-branch fix, also tested
+  under Entropy.
 - Mechanism analyses use a 500-image subset; the subset under-resolved YOLOv10n's small penalty, which full val revealed.
 - OpenVINO's INT8 runtime damaged the one-to-many *box* branch (YOLO26n NMS head −13.5 AP), so it could not be used for the head
   comparison. Its ONNX frontend also mis-executed NNCF's QDQ model (AP ≈ 0). Both are recorded as toolchain effects.

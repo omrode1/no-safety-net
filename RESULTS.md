@@ -64,11 +64,13 @@ _Table version of the figure: [headline.md](runs/2026-11-30_figures-headline_191
    YOLOv10n +0.6 pp). Entropy (2048 bins; ORT's default 128 bins make it identical to MinMax) clips hard and both heads lose
    ~8% of objects, but the NMS-free head **leaks duplicates**: +2.05 per image on YOLOv10n (ΔAP −7.7 vs −2.3), +0.51 on YOLO26n.
    Keeping the one-to-one class branch in FP32 stops the leak (+0.51 / +2.05 → −0.00 / +0.04 per image; YOLOv10n NMS-free
-   ΔAP −7.7 → −2.1), so both forms of the penalty come from that branch. Paper §3.6, NOTES 2026-12-02.
+   ΔAP −7.7 → −2.1), so both forms of the penalty come from that branch. The s models repeat it: YOLOv10s +1.19 → −0.03
+   duplicates, NMS-free ΔAP −5.8 → −1.4; YOLO26s plain Entropy tripped the 10-AP stop rule on seed 0 (NMS-free −12.2 vs NMS
+   −5.1, +0.86 duplicates), and with the fix it is −5.9 with no leak. Paper §3.6, NOTES 2026-12-02 and 2026-12-03.
 
 ## Limits
 Nano and s models only; COCO only; TensorRT checked on nano only; end-to-end export (Ultralytics' default `nms=None` head did
-not show the shift); one main toolchain (second-toolchain check: see below); Percentile/Entropy calibration on nano and the 500-image
+not show the shift); one main toolchain (second-toolchain check: see below); Percentile calibration on nano only, Entropy on nano and s, both on the 500-image
 subset only; RF-DETR nano only, without a paired control.
 
 ## Second toolchain (NNCF / OpenVINO), 500-image subset, 512 calibration images, 3 seeds

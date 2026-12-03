@@ -1,0 +1,61 @@
+{
+  "precision": "int8",
+  "exec": "emu",
+  "recipe": {
+    "source": "yolov10s_rawheads_fp32.onnx",
+    "seed": 1,
+    "n_calib": 512,
+    "method": "entropy",
+    "per_channel": true,
+    "activations": "s8",
+    "weights": "s8",
+    "format": "QDQ",
+    "activation_symmetric": false,
+    "bias_quantized": true,
+    "ops": [
+      "Conv",
+      "Gemm",
+      "MatMul"
+    ],
+    "out_float": false,
+    "keep_float": "^/one2one_cv3[.]",
+    "n_nodes_kept_float": 39,
+    "histograms": "streaming, 2 passes (src.quantize.streaming_histograms)",
+    "hist_bins": 2048,
+    "percentile": null,
+    "calib_sha1": "0cf7cfe2d684706bc7c4f77509110527dbda4bd7"
+  },
+  "o2m": {
+    "AP": 0.4469670870116581,
+    "AP50": 0.6107669135265892,
+    "AP75": 0.4816561556496522,
+    "APs": 0.23905301503145707,
+    "APm": 0.540540715816919,
+    "APl": 0.6612492930717112,
+    "AR1": 0.3571141763223332,
+    "AR10": 0.588753150647859,
+    "AR100": 0.6348471298384435,
+    "ARs": 0.4027634435296259,
+    "ARm": 0.717195026333187,
+    "ARl": 0.8243079435736501
+  },
+  "o2o": {
+    "AP": 0.4479162214943182,
+    "AP50": 0.6117679182854034,
+    "AP75": 0.47808343467197834,
+    "APs": 0.251148329690275,
+    "APm": 0.5348597794819236,
+    "APl": 0.6418124995914559,
+    "AR1": 0.3565090756948649,
+    "AR10": 0.5898825642863433,
+    "AR100": 0.6411787367289508,
+    "ARs": 0.4182062057040742,
+    "ARm": 0.7245377722525327,
+    "ARl": 0.8160445126748398
+  },
+  "images_with_no_dets": {
+    "o2m": 0,
+    "o2o": 1
+  },
+  "seconds": 148.2
+}
