@@ -1,0 +1,22 @@
+{
+  "phase": 3,
+  "source": "runs\\2026-12-03_phase2-yolov10s-subset500_112508",
+  "bootstrap": 1000,
+  "drift_min_score": 0.1,
+  "gap_iou": 0.5,
+  "kendall_k": 100,
+  "jaccard_k": [
+    10,
+    100
+  ],
+  "threshold": "F1-optimal for FP32 on split A (even positions)",
+  "eval_split": "B (odd positions)",
+  "ece_bins": 25,
+  "match_iou": 0.5,
+  "laece_match_iou": "> 0",
+  "git": {
+    "commit": "35a300ec5bee61b5b5ef92d44f13c6d826413a6b",
+    "branch": "exp/entropy-clsbranch-s",
+    "dirty": true
+  }
+}
