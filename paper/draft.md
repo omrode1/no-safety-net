@@ -1,6 +1,6 @@
 # INT8 Quantization Hits the One-to-One Head: A Paired Study of NMS-Free Detectors
 
-*Draft v0.7, 2026-12-02. Numbers link to run directories in github.com/omrode1/no-safety-net.*
+*Draft v0.8, 2026-12-03. Numbers link to run directories in github.com/omrode1/no-safety-net.*
 
 <!-- Authors: do not describe this work as "first" or "novel" (see START_HERE §6 and the §8 re-check in NOTES.md). -->
 <!-- PDF: python paper/build_pdf.py (needs `pip install markdown` and Microsoft Edge). -->
@@ -270,7 +270,7 @@ convolutions upstream of the Sigmoid, so excluding the Sigmoid alone does not re
 ## 7. Reproducibility
 
 Code and run metadata: this repository. Every number cites a `runs/` directory; milestone tags pin the code (`full-val`, `cls-branch`,
-`margin-analysis`, `toolchains`, `cls-branch-s`, `out-float`, `headline-figure`, `latency-fixes`, `tensorrt`, `trt-headrule`, `calib-methods`). Prediction dumps are kept locally (29 GB) and can be
+`margin-analysis`, `toolchains`, `cls-branch-s`, `out-float`, `headline-figure`, `latency-fixes`, `tensorrt`, `trt-headrule`, `calib-methods`, `entropy-clsbranch`). Prediction dumps are kept locally (29 GB) and can be
 regenerated with `src/phase2.py`; all metrics are recomputable from them with `src/phase3.py` / `src/phase3_stream.py`.
 
 ## Appendix A. RF-DETR nano
