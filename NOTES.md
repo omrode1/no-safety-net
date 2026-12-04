@@ -848,3 +848,32 @@ Reading:
 - **YOLO26s is the worst case for Entropy overall:** both heads lose 14–16% of objects even with the fix. That part is
   Entropy clipping in shared layers, as on nano, but stronger.
 - Open: YOLO26s plain Entropy seeds 1–2 (needs a guardrail override); full val.
+
+### 2026-12-04 · TensorRT on the s models · YOLOv10s keeps its small penalty; on YOLO26s TensorRT damages the NMS head and the gap closes
+Why: "TensorRT checked on nano only" was a stated limit, and TensorRT is the path practitioners deploy. Setting (ii) of the
+2026-12-01 entry (TensorRT's own MinMax calibration, INT8 + FP16 flags, 512 images, 3 seeds, 500-image subset), three variants per
+model: no head rule, Ultralytics' head rule (12 head output convs FP16), and the input fix (those convs and their inputs FP16).
+Script `scripts/run_trt_s.sh`; tracked background run 12:22–16:26. The first run took 2 h (engine builds), the others ~15 min.
+
+| (500 imgs, 3 seeds) NMS / NMS-free | ΔAP | ΔF1 @ FP32 thr. | objects lost [95% CI] | Δ gap (top − runner-up) | Δ runner-up | runs (phase2 / phase3) |
+|---|---|---|---|---|---|---|
+| YOLO26s ORT MinMax emu (ref.) | −2.93 / −3.01 | | 2.9% / 6.5% | +0.010 / −0.052 | −0.002 / −0.004 | 2026-11-29 `_005113` |
+| YOLO26s TRT cal | −2.04 / −1.72 | −0.021 / −0.021 | 7.2% [5.9, 8.7] / 7.0% [5.8, 8.2] | +0.007 / −0.051 | **−0.091** / −0.010 | `_122236` / `_141855` |
+| YOLO26s + UL head rule | −2.38 / −1.79 | −0.019 / −0.021 | 4.9% [3.9, 6.0] / 5.2% [4.2, 6.3] | +0.006 / −0.017 | −0.039 / −0.002 | `_142058` / `_143601` |
+| YOLO26s + input fix | −1.59 / −1.52 | −0.015 / −0.020 | 4.1% [3.2, 5.1] / 4.5% [3.7, 5.5] | +0.006 / −0.010 | −0.032 / +0.001 | `_143804` / `_145325` |
+| YOLOv10s ORT MinMax emu (ref.) | −1.31 / −0.52 | | 2.3% / 3.2% | +0.003 / −0.020 | | 2026-11-29 `_003359` |
+| YOLOv10s TRT cal | −1.91 / −1.27 | −0.002 / −0.007 | 2.4% [1.8, 3.1] / 3.6% [3.0, 4.3] | +0.005 / −0.027 | −0.009 / −0.004 | `_145536` / `_155120` |
+| YOLOv10s + UL head rule | −1.85 / −1.25 | −0.004 / −0.005 | 2.4% [1.8, 3.2] / 3.1% [2.5, 3.7] | +0.004 / −0.016 | −0.006 / −0.002 | `_155318` / `_160817` |
+| YOLOv10s + input fix | −1.82 / −1.28 | −0.002 / −0.005 | 2.1% [1.6, 2.8] / 2.9% [2.3, 3.5] | +0.004 / −0.014 | −0.005 / −0.001 | `_161015` / `_162500` |
+
+Reading:
+- **YOLOv10s:** the small penalty of the other toolchains holds on TensorRT (+1.2 pp; ORT subset +0.9, full val +1.1). Both head
+  rules shave it a little (+0.7 / +0.8 pp).
+- **YOLO26s: the heads tie (7.2% / 7.0%), a negative result for "the penalty survives TensorRT" at this size.** The NMS-free head
+  is not spared: its loss (7.0% vs 6.5%) and its confidence drop (Δ gap −0.051 vs −0.052) match ORT. The NMS head is what
+  changes: 7.2% lost instead of 2.9%, with its candidates' runner-up scores falling (−0.091). TensorRT's calibration damages the
+  one-to-many head's class scores on this model; the paired control gets worse and hides the NMS-free penalty. Same pattern as
+  OpenVINO's runtime on YOLO26n (box branch there), milder. On nano, TensorRT also raised the NMS head's loss (5.0% vs 2.9%) but
+  not enough to close the gap.
+- Both head rules mostly repair the NMS head here (7.2% → 4.9% → 4.1%) and move the NMS-free head less (7.0% → 5.2% → 4.5%).
+- Not traced: which one-to-many layers TensorRT's calibration damages on YOLO26s. Not run: (i) QDQ-on-TensorRT for s.
