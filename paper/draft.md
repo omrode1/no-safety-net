@@ -1,6 +1,6 @@
 # INT8 Quantization Hits the One-to-One Head: A Paired Study of NMS-Free Detectors
 
-**[Author name, affiliation: to be filled in before submission]**
+**Om Rode** · Independent Researcher
 
 *Draft v1.0-rc, 2026-12-04. Numbers link to run directories in github.com/omrode1/no-safety-net.*
 
