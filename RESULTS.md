@@ -58,7 +58,9 @@ _Table version of the figure: [headline.md](runs/2026-11-30_figures-headline_191
    threshold are 5.0% / **9.2%** (+4.2 pp, YOLOv10n +2.1 pp). Our 3-conv fix (FP32 in the QDQ graph) works on TensorRT
    (+6.8 → +1.3 pp); Ultralytics' TensorRT head rule (12 convs in FP16) does not (+4.5 pp), because TensorRT still feeds those
    convs INT8 activations. Keeping their inputs in FP16 too halves objects lost on both heads (YOLO26n 2.7% / 5.0%, +2.3 pp);
-   FP32 convs do the same. Paper §3.5, NOTES 2026-12-01.
+   FP32 convs do the same. **s models** (TensorRT calibration): YOLOv10s keeps its small penalty (2.4% / 3.6%); on YOLO26s
+   the heads tie (7.2% / 7.0%) because TensorRT damages the NMS head more (7.2% vs 2.9% under ORT), while the NMS-free head's
+   loss and confidence drop are as under ORT. Paper §3.5, NOTES 2026-12-01 and 2026-12-04.
 7. **Other calibrators (ORT Percentile and Entropy, nano, 500 images, 3 seeds):** the penalty is not a MinMax artefact.
    Percentile halves the AP loss and erases YOLO26n's AP gap between heads, but objects lost stay 2.0% / **4.9%** (+2.9 pp;
    YOLOv10n +0.6 pp). Entropy (2048 bins; ORT's default 128 bins make it identical to MinMax) clips hard and both heads lose
@@ -69,7 +71,7 @@ _Table version of the figure: [headline.md](runs/2026-11-30_figures-headline_191
    −5.1, +0.86 duplicates), and with the fix it is −5.9 with no leak. Paper §3.6, NOTES 2026-12-02 and 2026-12-03.
 
 ## Limits
-Nano and s models only; COCO only; TensorRT checked on nano only; end-to-end export (Ultralytics' default `nms=None` head did
+Nano and s models only; COCO only; TensorRT checked on nano and s (subset); end-to-end export (Ultralytics' default `nms=None` head did
 not show the shift); one main toolchain (second-toolchain check: see below); Percentile calibration on nano only, Entropy on nano and s, both on the 500-image
 subset only; RF-DETR nano only, without a paired control.
 

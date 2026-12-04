@@ -19,7 +19,8 @@ the NMS-free head loses 8.4% of the objects FP32 detected, against 3.5% for the 
 The effect on YOLOv10n is about a third as large. We trace the loss to the quantization of the one-to-one class branch's
 convolutions. Keeping those 15 of 126 convolutions in FP32 removes the penalty. A label-free score alignment recovers about half of it.
 The penalty survives deployment on a GPU: with TensorRT's own INT8 calibration, YOLO26n's AP gap between the heads almost
-vanishes, yet the NMS-free head still loses 9.2% of FP32's objects against 5.0% for the NMS head. Keeping the head's output
+vanishes, yet the NMS-free head still loses 9.2% of FP32's objects against 5.0% for the NMS head. On YOLO26s the gap closes on
+TensorRT, but because TensorRT damages the NMS head more, not because it spares the NMS-free head. Keeping the head's output
 convolutions in float helps on TensorRT only if their input activations also leave INT8.
 
 ## 1. Motivation
@@ -157,6 +158,22 @@ is the input, not FP16: the precision constraint keeps each conv's arithmetic in
 activation. Keeping those inputs in FP16 as well (or constraining the convs to FP32) halves the objects lost on both heads and
 cuts the NMS-free head's extra loss to +2.3 pp, about YOLOv10n's level, though not to zero (YOLO26n only).
 
+The s models, with TensorRT's calibration (setting ii), give a different picture for YOLO26s:
+
+| objects lost, NMS / NMS-free [95% CI] | YOLO26s | YOLOv10s |
+|---|---|---|
+| ORT MinMax, simulated (for reference) | 2.9% / **6.5%** | 2.3% / 3.2% |
+| (ii) TensorRT calibration | 7.2% [5.9, 8.7] / 7.0% [5.8, 8.2] | 2.4% [1.8, 3.1] / 3.6% [3.0, 4.3] |
+| (ii) + Ultralytics' head rule | 4.9% / 5.2% | 2.4% / 3.1% |
+| (ii) + 12 convs in FP16, their inputs in FP16 | 4.1% / 4.5% | 2.1% / 2.9% |
+
+On YOLOv10s the small penalty of the other toolchains holds (+1.2 pp). On YOLO26s the two heads lose the same share of objects,
+but not because TensorRT spares the NMS-free head: it loses as much as under ORT (7.0% vs 6.5%; change in its top-vs-runner-up score gap
+−0.051 vs −0.052, the same confidence drop). What changes is the NMS head, which loses 7.2% instead of 2.9%, with its runner-up
+scores falling (−0.09). So on YOLO26s TensorRT adds damage to the control head that hides the NMS-free penalty, as OpenVINO's
+runtime did on a larger scale (§5). Ultralytics' rule and the input fix lower both heads' losses alike (to 4.9% / 5.2% and
+4.1% / 4.5%). We did not trace which NMS-head layers TensorRT's calibration damages.
+
 ### 3.6 Other calibrators
 
 All ORT results above use MinMax ranges. We repeated the 500-image comparison with ORT's Percentile (99.999th percentile of
@@ -235,7 +252,7 @@ only weakly; on hardware where INT8 is fast, the bound is the compute share abov
 - Mechanism analyses use a 500-image subset; the subset under-resolved YOLOv10n's small penalty, which full val revealed.
 - OpenVINO's INT8 runtime damaged the one-to-many *box* branch (YOLO26n NMS head −13.5 AP), so it could not be used for the head
   comparison. Its ONNX frontend also mis-executed NNCF's QDQ model (AP ≈ 0). Both are recorded as toolchain effects.
-- INT8 is simulated on CPU except §3.5 (TensorRT, one consumer GPU, nano models, 500 images). NPUs untested.
+- INT8 is simulated on CPU except §3.5 (TensorRT, one consumer GPU, nano and s models, 500 images). NPUs untested.
   Latency was measured only on one non-VNNI laptop CPU, where INT8 is slower than FP32.
 - Our end-to-end export uses the one-to-one head directly. Ultralytics' default export (`nms=None`) did not show the score shift
   in their measurement, so the penalty concerns end-to-end (NMS-free) deployment specifically.

@@ -1,0 +1,68 @@
+{
+  "precision": "int8",
+  "exec": "trt",
+  "recipe": {
+    "runtime": "tensorrt 10.15.1.29",
+    "mode": "cal",
+    "source": "yolov10s_rawheads_fp32.onnx",
+    "gpu": "NVIDIA GeForce GTX 1650 Ti",
+    "calibrator": "MinMax",
+    "seed": 2,
+    "n_calib": 512,
+    "flags": [
+      "INT8",
+      "FP16"
+    ],
+    "keep_float": "^/(one2one_)?cv[23][.][0-9]/(one2one_)?cv[23][.][0-9][.]2/Conv$",
+    "keep_dtype": "fp16",
+    "keep_input": false,
+    "kept_layers": [
+      "/cv2.0/cv2.0.2/Conv",
+      "/cv2.1/cv2.1.2/Conv",
+      "/cv2.2/cv2.2.2/Conv",
+      "/cv3.0/cv3.0.2/Conv",
+      "/cv3.1/cv3.1.2/Conv",
+      "/cv3.2/cv3.2.2/Conv",
+      "/one2one_cv2.0/one2one_cv2.0.2/Conv",
+      "/one2one_cv2.1/one2one_cv2.1.2/Conv",
+      "/one2one_cv2.2/one2one_cv2.2.2/Conv",
+      "/one2one_cv3.0/one2one_cv3.0.2/Conv",
+      "/one2one_cv3.1/one2one_cv3.1.2/Conv",
+      "/one2one_cv3.2/one2one_cv3.2.2/Conv"
+    ],
+    "input_producers_kept": []
+  },
+  "o2m": {
+    "AP": 0.4532762358546215,
+    "AP50": 0.6169512123698204,
+    "AP75": 0.4864557539774971,
+    "APs": 0.24603108850812794,
+    "APm": 0.5485309218177343,
+    "APl": 0.6624542921736466,
+    "AR1": 0.36171596845268766,
+    "AR10": 0.5953507017682725,
+    "AR100": 0.6431504970039625,
+    "ARs": 0.42419122010940646,
+    "ARm": 0.7207639782199767,
+    "ARl": 0.8206880345547196
+  },
+  "o2o": {
+    "AP": 0.44970111753412195,
+    "AP50": 0.6136450711027862,
+    "AP75": 0.4829931084915964,
+    "APs": 0.24042553954370272,
+    "APm": 0.5398757004921163,
+    "APl": 0.6414423700037237,
+    "AR1": 0.3568770386071341,
+    "AR10": 0.5971430290221426,
+    "AR100": 0.6543206928498526,
+    "ARs": 0.42921554359498465,
+    "ARm": 0.7206530381809553,
+    "ARl": 0.832517422116307
+  },
+  "images_with_no_dets": {
+    "o2m": 0,
+    "o2o": 0
+  },
+  "seconds": 59.4
+}
