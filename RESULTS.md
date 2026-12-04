@@ -28,7 +28,7 @@ _Table version of the figure: [headline.md](runs/2026-11-30_figures-headline_191
 ## Prediction by prediction
 | | Prediction (brief §1) | Verdict | Evidence |
 |---|---|---|---|
-| P1 | Box drift small and equal for both heads | **Supported** (ORT); IoU(FP32, INT8 box) 0.94–0.96, equal | #2 (closed) |
+| P1 | Box drift small and equal for both heads | **Supported** (ORT); IoU(FP32, INT8 box) 0.93–0.97, equal within 0.01 | #2 (closed) |
 | P2 | Score gap shrinks **and** Dupe error rises | **Half refuted**: duplicates never rise. Revised and supported: the one-to-one head's class logits drop 3.5–6.4× more (nano and s, both models, threshold-free); its top-1 drops while the runner-up stays put | #3 |
 | P3 | Rank agreement lower for NMS-free | **Not supported**: an artefact of unequal set sizes; at equal size NMS-free top-10 is *more* stable | #4 (closed) |
 | P4 | Calibration error grows more for NMS-free | **Not supported**: detections that survive the threshold stay calibrated | #5 (closed) |
@@ -45,7 +45,7 @@ _Table version of the figure: [headline.md](runs/2026-11-30_figures-headline_191
 3. **Why YOLO26 more than YOLOv10:** not thinner margins (they are equal) but how head-selective the INT8 shift is on confident
    predictions (YOLO26n median −0.66 vs −0.28; YOLOv10n −0.27 vs −0.17).
 4. **Cheap fixes:** (a) keep the one-to-one class branch in FP32 (full recovery); (b) keep only the head's output convs in float, as
-   Ultralytics already does for TensorRT (3 convs on YOLO26n: objects lost 8.1% → 4.2%, ≈80% of the penalty; no effect on YOLOv10n);
+   Ultralytics already does for TensorRT (3 convs on YOLO26n: objects lost 8.1% → 4.2%, ≈75% of the penalty (all 12 head output convs: ≈79%); no effect on YOLOv10n);
    (c) a label-free isotonic INT8→FP32 score map fitted on unlabeled images recovers about half, as much as re-tuning the threshold with labels.
    Cost (`runs/2026-12-01_latency_010902`): the float convs are 0.8–2.0% of a one-to-one model's MACs (branch: 4.2–6.6%); on this
    laptop CPU (ORT, no VNNI) (a)/(b) change latency by −7% to +3% vs all-INT8, but INT8 itself is slower than FP32 here.
@@ -62,7 +62,7 @@ _Table version of the figure: [headline.md](runs/2026-11-30_figures-headline_191
    the heads tie (7.2% / 7.0%) because TensorRT damages the NMS head more (7.2% vs 2.9% under ORT), while the NMS-free head's
    loss and confidence drop are as under ORT. Paper §3.5, NOTES 2026-12-01 and 2026-12-04.
 7. **Other calibrators (ORT Percentile and Entropy, nano, 500 images, 3 seeds):** the penalty is not a MinMax artefact.
-   Percentile halves the AP loss and erases YOLO26n's AP gap between heads, but objects lost stay 2.0% / **4.9%** (+2.9 pp;
+   Percentile halves the AP loss and erases YOLO26n's AP gap between heads, but objects lost stay 2.0% / **4.9%** (+2.8 pp;
    YOLOv10n +0.6 pp). Entropy (2048 bins; ORT's default 128 bins make it identical to MinMax) clips hard and both heads lose
    ~8% of objects, but the NMS-free head **leaks duplicates**: +2.05 per image on YOLOv10n (ΔAP −7.7 vs −2.3), +0.51 on YOLO26n.
    Keeping the one-to-one class branch in FP32 stops the leak (+0.51 / +2.05 → −0.00 / +0.04 per image; YOLOv10n NMS-free

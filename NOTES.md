@@ -877,3 +877,16 @@ Reading:
   not enough to close the gap.
 - Both head rules mostly repair the NMS head here (7.2% → 4.9% → 4.1%) and move the NMS-free head less (7.0% → 5.2% → 4.5%).
 - Not traced: which one-to-many layers TensorRT's calibration damages on YOLO26s. Not run: (i) QDQ-on-TensorRT for s.
+
+### 2026-12-04 · Submission pass on the paper: reframed abstract, number audit, related-work re-check
+- Abstract rewritten around the paired control, the AP-hidden loss, the located cause and the fix; Entropy and TensorRT
+  results as conditions. §1 gains a contributions list. Header: author placeholder, v1.0-rc.
+- Number audit of the whole draft against run dirs (~350 numbers, 338 matched). Fixed: "about 80%" → three quarters (75% for
+  the 3 convs, 79% for all 12; the 80% came from rounding 8.1 → 4.2 against 2.9); box IoU range 0.93–0.97 over four models;
+  symmetric activations cost 1.2–2.7 AP (not 1–2); TensorRT FP32 = ORT FP32 to 4 decimals (not 5); U8S8 is not ORT's default
+  (S8 is) and its overflow is −4.6 AP; RF-DETR comparison range −0.06 to −0.28; rounding (2.33, +2.8 pp, −0.13); dumps 59 GB.
+  The YOLOv10n input-fix TensorRT run (`2026-12-01_..._201228`, 3.2% / 5.0%) was missing from the §3.5 table; added.
+- Related work (re-check 2026-12-04): Ultralytics 8.4.217 switched TensorRT 11 INT8 to ModelOpt entropy calibration
+  (PR #27340), the calibrator family under which we see duplicates leak; ModelOpt itself untested. Added Ultralytics' Hailo
+  guide (scores shift ~0.05), end-to-end guide (fallback to the one-to-many head), PR #27520 (different duplicate mechanism),
+  four confirmed venues, Park et al.'s current title, and a disclosure that ultralytics#27450 is by the paper's author.

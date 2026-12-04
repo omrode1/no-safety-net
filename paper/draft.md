@@ -1,27 +1,26 @@
 # INT8 Quantization Hits the One-to-One Head: A Paired Study of NMS-Free Detectors
 
-*Draft v0.9, 2026-12-04. Numbers link to run directories in github.com/omrode1/no-safety-net.*
+**[Author name, affiliation: to be filled in before submission]**
+
+*Draft v1.0-rc, 2026-12-04. Numbers link to run directories in github.com/omrode1/no-safety-net.*
 
 <!-- Authors: do not describe this work as "first" or "novel" (see START_HERE §6 and the §8 re-check in NOTES.md). -->
 <!-- PDF: python paper/build_pdf.py (needs `pip install markdown` and Microsoft Edge). -->
 
 ## Abstract
 
-End-to-end detectors such as YOLOv10 and YOLO26 drop non-maximum suppression (NMS) by training a one-to-one head whose top
-prediction must stay above its suppressed neighbours. We ask whether INT8 post-training quantization (PTQ) damages these
-NMS-free heads differently from conventional one-to-many heads with NMS. Both heads live in the same checkpoint and share the
-backbone, so we quantize one graph and compare INT8 with FP32 for each head, paired, on COCO val2017. Across YOLO26 and YOLOv10
-(nano and small), two PTQ algorithms (ONNX Runtime MinMax, NNCF) and three calibration seeds, INT8 lowers the one-to-one head's
-class logits 3.5–8× more than the one-to-many head's. Box geometry is not damaged more, and under MinMax calibration no
-duplicate detections leak (under Entropy calibration they do, and keeping the one-to-one class branch in FP32 stops them, §3.6).
-On YOLO26n this confidence drop causes a deployment loss that AP largely hides. At a confidence threshold tuned on FP32,
-the NMS-free head loses 8.4% of the objects FP32 detected, against 3.5% for the NMS head, while its AP loss is only 1.7× larger.
-The effect on YOLOv10n is about a third as large. We trace the loss to the quantization of the one-to-one class branch's
-convolutions. Keeping those 15 of 126 convolutions in FP32 removes the penalty. A label-free score alignment recovers about half of it.
-The penalty survives deployment on a GPU: with TensorRT's own INT8 calibration, YOLO26n's AP gap between the heads almost
-vanishes, yet the NMS-free head still loses 9.2% of FP32's objects against 5.0% for the NMS head. On YOLO26s the gap closes on
-TensorRT, but because TensorRT damages the NMS head more, not because it spares the NMS-free head. Keeping the head's output
-convolutions in float helps on TensorRT only if their input activations also leave INT8.
+End-to-end detectors such as YOLOv10 and YOLO26 replace non-maximum suppression (NMS) with a one-to-one head that must keep
+each object's top prediction above its neighbours. Their checkpoints also carry the one-to-many head used in training, which
+gives a paired control: one backbone, quantized once, feeding both heads. We use it to measure how INT8 post-training
+quantization (PTQ) affects the NMS-free head, on COCO val2017, for YOLO26 and YOLOv10 at nano and small size, with three
+calibration seeds. INT8 lowers the one-to-one head's class logits 3.5–8× more than the one-to-many head's, under two PTQ
+algorithms (ONNX Runtime MinMax, NNCF), while box geometry is damaged equally. AP largely hides the cost: at a confidence
+threshold tuned on FP32, YOLO26n's NMS-free head loses 8.4% of the objects FP32 found, against 3.5% for the NMS head, for an
+AP loss only 1.7× larger (YOLO26s: 6.7% vs 2.8%; YOLOv10 about a third as much). The bias builds up in the one-to-one class
+branch's convolutions, upstream of the Sigmoid; keeping those 15 of 126 convolutions in FP32 removes it. Under Entropy
+calibration the same branch fails differently, letting duplicate detections through (up to +2 per image), and the same fix
+stops that on all four models. On a GPU with TensorRT the penalty persists for YOLO26n and YOLOv10 but not as a gap between
+heads on YOLO26s, where TensorRT damages the NMS head instead.
 
 ## 1. Motivation
 
@@ -31,7 +30,20 @@ noise acts directly on scores. An NMS-based head can absorb some score noise bec
 their exact scores. A one-to-one head has no such fallback. Practitioners have reported INT8 "confidence compression" on YOLO26
 (Ultralytics issue #24668: the INT8 F1 peak moves from confidence 0.33 to 0.09 while mAP stays healthy) and have mitigated it
 by keeping the final Sigmoid out of INT8 (Ultralytics PR #25020). We measure the effect in a controlled, paired way, ask what
-it costs at deployment, locate where in the network it arises, and check that it survives real INT8 kernels (TensorRT, §3.5).
+it costs at deployment, locate where in the network it arises, and test it on real INT8 kernels (TensorRT, §3.5).
+
+**Contributions.**
+1. A paired protocol: one quantized graph that emits both heads of the same checkpoint, so the one-to-many head with NMS is a
+   control that shares every quantized backbone tensor with the NMS-free head (§2).
+2. A measurement of the cost that AP hides: objects lost at an FP32-tuned threshold, with paired bootstrap CIs, on full
+   val2017 for four models (§3.1).
+3. The location of the damage and a fix: the one-to-one class branch's convolutions; keeping them in FP32 removes the
+   penalty, and keeping only the head's output convolutions in float removes about three quarters of it, a change now in Ultralytics'
+   ONNX INT8 export (§3.4, §4).
+4. Where the effect holds and where it does not: three calibrators, two PTQ algorithms, TensorRT and OpenVINO runtimes, and
+   one detector without a paired head (§3.5, §3.6, §5, Appendix A).
+5. Pre-stated predictions with their outcomes, including the refuted ones: duplicates do not rise under MinMax, rank
+   agreement and calibration of surviving detections do not separate the heads (§3.2).
 
 **Predictions tested** (fixed before the experiments, START_HERE §1). P1: box drift is small and similar for both heads.
 P2: the per-object score gap shrinks and duplicate errors rise for the NMS-free head. P3: FP32↔INT8 rank agreement is lower for
@@ -50,7 +62,7 @@ with a square 640 letterbox for every precision.
 **Quantization.** ONNX Runtime 1.32 static PTQ: QDQ format, per-channel symmetric INT8 weights, INT8 activations, Conv/Gemm/MatMul,
 MinMax calibration on 512 train2017 images, three calibration seeds. We execute the quantized graph in float on dequantized
 values (simulated INT8), so results do not depend on one CPU's integer kernels; ORT's real S8S8 kernels agree within the CIs. ORT's
-default U8S8 kernels overflow on this non-VNNI CPU (−4.5 AP beyond the simulation) and were not used. A second toolchain applies NNCF's
+U8S8 kernels (unsigned activations) overflow on this non-VNNI CPU (−4.6 AP beyond the simulation) and were not used. A second toolchain applies NNCF's
 default PTQ to the same graph.
 
 **Metrics.** COCO AP (conf 0.001, max 300 detections); IoU between FP32 and INT8 boxes at the same anchor (P1); per-object score
@@ -86,7 +98,7 @@ about a third of the size (n: +1.4 pp, s: +1.2 pp).
 - **Confidence (P2, revised).** The INT8−FP32 logit change of FP32's top-1 prediction per object is −0.42 vs **−2.00** (YOLO26n,
   NMS vs NMS-free), −0.30 vs **−1.05** (YOLOv10n), −0.28 vs **−1.75** (YOLO26s), −0.16 vs **−0.69** (YOLOv10s), and −0.15 vs **−1.19** /
   −0.15 vs **−0.62** under NNCF (YOLO26n / YOLOv10n). All CIs exclude zero and do not overlap between heads.
-- **Boxes (P1, supported).** IoU between FP32 and INT8 boxes at the same anchor is 0.94–0.96, equal for both heads.
+- **Boxes (P1, supported).** IoU between FP32 and INT8 boxes at the same anchor is 0.93–0.97 across the four models and within 0.01 between the two heads of each model.
 - **Duplicates (P2 as written, refuted).** TIDE's duplicate error and the number of duplicate detections at the operating threshold
   do not rise for the NMS-free head; they fall (−0.08 duplicates/image on YOLO26n, full val). The score gap shrinks because the top
   prediction loses confidence, while the runner-up's score barely moves (Δ top-2 score ≈ −0.003). This holds for MinMax and
@@ -126,7 +138,7 @@ The one-to-one class branch has the coarsest INT8 steps of any head branch in bo
 
 The systematic downward shift is created inside the branch's convolutions. Removing quantization from the final logits leaves it
 unchanged and removes only some rounding noise. Keeping just the branch's last (1×1) convolution in float, three convolutions in all,
-removes about 80% of the extra object loss (8.1% → 4.2%) and cuts the confident-TP shift from −0.66 to −0.27; the inner convolutions
+removes about three quarters of the extra object loss (75%; 8.1% → 4.2%) and cuts the confident-TP shift from −0.66 to −0.27; the inner convolutions
 account for the rest. Keeping all twelve head output convolutions in float, the rule Ultralytics already applies to TensorRT and QAT
 exports, gives the same result, and on YOLOv10n it changes nothing (objects lost 3.9% / 4.5% → 3.7% / 4.4%). Because Sigmoid is never
 quantized in our pipeline, keeping Sigmoid in higher precision (as in Ultralytics PR #25020) would not remove this bias.
@@ -134,9 +146,9 @@ quantized in our pipeline, keeping Sigmoid in higher precision (as in Ultralytic
 ### 3.5 On a GPU with TensorRT
 
 Everything above executes INT8 simulated on CPU. We repeated the core comparison with TensorRT 10.15 on a GTX 1650 Ti (YOLO26n
-and YOLOv10n, 500-image subset, 3 seeds; TensorRT FP32 reproduces ORT FP32 AP to 5 decimals). Two ways in:
+and YOLOv10n, 500-image subset, 3 seeds; TensorRT FP32 reproduces ORT FP32 AP to 4 decimals). Two ways in:
 (i) the study's QDQ model executed by TensorRT. TensorRT accepts only symmetric INT8 and float biases, so this recipe has
-symmetric activations (it loses 1–2 AP more than the asymmetric one, on both heads); (ii) TensorRT's own MinMax calibration with
+symmetric activations (it loses 1.2–2.7 AP more than the asymmetric one, on both heads); (ii) TensorRT's own MinMax calibration with
 FP16 fallback, as Ultralytics' TensorRT ≤10 exporter does, with and without its rule that keeps the 12 head output convolutions
 in FP16.
 
@@ -148,15 +160,15 @@ in FP16.
 | (ii) TensorRT calibration | 5.0% / **9.2%** [8.1, 10.4] | 3.8% / 5.9% |
 | (ii) + Ultralytics' head rule (12 convs in FP16) | 4.9% / **9.4%** [8.2, 10.6] | 3.8% / 5.9% |
 | (ii) + 12 convs in FP32 | 2.6% / 5.0% [4.1, 5.9] | — |
-| (ii) + 12 convs in FP16, their inputs in FP16 | 2.7% / 5.0% [4.2, 5.9] | — |
+| (ii) + 12 convs in FP16, their inputs in FP16 | 2.7% / 5.0% [4.2, 5.9] | 3.2% / 5.0% [4.1, 6.0] |
 
 Real kernels lose a little less than simulation, and the head gap survives them. On TensorRT's own calibration the AP gap almost
 disappears (YOLO26n ΔAP −3.6 vs −3.9), yet the NMS-free head still loses 4.2 pp more objects at the FP32 threshold, twice
 YOLOv10n's +2.1 pp: the AP-hidden operating-point penalty of §3.1 is what survives deployment. The three-convolution fix carries
 over to TensorRT (+6.8 → +1.3 pp), but Ultralytics' FP16 head rule does not change the penalty (+4.2 → +4.5 pp). The reason
 is the input, not FP16: the precision constraint keeps each conv's arithmetic in FP16, but TensorRT still feeds it an INT8
-activation. Keeping those inputs in FP16 as well (or constraining the convs to FP32) halves the objects lost on both heads and
-cuts the NMS-free head's extra loss to +2.3 pp, about YOLOv10n's level, though not to zero (YOLO26n only).
+activation. Keeping those inputs in FP16 as well (or constraining the convs to FP32) halves YOLO26n's objects lost on both heads and
+cuts the NMS-free head's extra loss to +2.3 pp, about YOLOv10n's level, though not to zero; on YOLOv10n it moves the extra loss only from +2.1 to +1.8 pp.
 
 The s models, with TensorRT's calibration (setting ii), give a different picture for YOLO26s:
 
@@ -190,7 +202,7 @@ TensorRT's 2048 bins instead.
 | YOLO26n Entropy | −3.60 / −5.03 | 8.0% / 7.8% | 0.30 → **0.81** |
 | YOLOv10n MinMax | −1.50 / −1.82 | 3.9% / 4.5% | 0.27 → 0.31 |
 | YOLOv10n Percentile | −0.95 / −0.96 | 2.7% / 3.3% | 0.27 → 0.30 |
-| YOLOv10n Entropy | −2.25 / **−7.71** | 8.0% / 7.9% | 0.27 → **2.32** |
+| YOLOv10n Entropy | −2.25 / **−7.71** | 8.0% / 7.9% | 0.27 → **2.33** |
 | YOLO26n Entropy, one-to-one class branch FP32 | −3.60 / −3.02 | 8.0% / 7.3% | 0.30 → 0.29 |
 | YOLOv10n Entropy, one-to-one class branch FP32 | −2.25 / −2.12 | 8.0% / 6.8% | 0.27 → 0.32 |
 | YOLO26s Entropy (seed 0 only, see text) | −5.13 / **−12.22** | 14.4% / 16.7% | 0.25 → **1.10** |
@@ -199,7 +211,7 @@ TensorRT's 2048 bins instead.
 | YOLOv10s Entropy, one-to-one class branch FP32 | −2.56 / −1.44 | 8.3% / 7.4% | 0.19 → 0.17 |
 
 Percentile is the better calibrator, at about half of MinMax's AP loss. On YOLO26n it removes the AP gap between the heads
-but not the object-loss gap (+2.9 pp, CIs apart): the AP-hidden penalty again. Entropy clips about half of each activation's
+but not the object-loss gap (+2.8 pp, CIs apart): the AP-hidden penalty again. Entropy clips about half of each activation's
 range and damages both heads alike in objects lost, but the NMS-free head fails differently: duplicates leak, most on
 YOLOv10n, where its AP falls 7.7 points against 2.3 for the NMS head. The runner-up's score rises (+0.09 on YOLOv10n; ≈ 0
 under MinMax), consistent with clipping capping the top logit so that neighbours reach it; without NMS, both survive. The
@@ -209,26 +221,31 @@ damage, duplicates under range clipping.
 Both forms have the same source. Keeping the one-to-one class branch in FP32 (the 15-conv fix of §4) under Entropy
 calibration stops the leak on both models (Δ duplicates/image −0.00 [−0.07, +0.06] on YOLO26n and +0.04 [−0.01, +0.10] on
 YOLOv10n, from +0.51 and +2.05), the runner-up's score no longer rises (Δ ≈ 0), and YOLOv10n's NMS-free ΔAP returns from −7.7
-to −2.1, level with the NMS head. Objects lost stay near 7% for both heads: Entropy's clipping elsewhere in the network
+to −2.1, level with the NMS head. Objects lost stay at 7–8% for both heads (NMS-free 7.3% / 6.8%, NMS 8.0%): Entropy's clipping elsewhere in the network
 costs both heads alike, and the class-branch fix does not address it.
+
+This matters in practice: since version 8.4.217 (2026-11-23), Ultralytics' TensorRT 11 INT8 export calibrates with
+NVIDIA ModelOpt's entropy method instead of max, for higher AP (Ultralytics PR #27340). We have not tested ModelOpt's
+implementation, but it belongs to the calibrator family under which we see the NMS-free head leak duplicates.
 
 The s models repeat this. On YOLOv10s, Entropy leaks +1.19 duplicates per image [+1.02, +1.36] and costs the NMS-free head
 5.8 AP against 2.6 for the NMS head; with the class branch in FP32 the leak is gone (−0.03 [−0.08, +0.02]) and the NMS-free
 head loses less AP than the NMS head (−1.4). On YOLO26s, plain Entropy hit our 10-AP stop rule after the first seed: the
 NMS-free head lost 12.2 AP, against 5.1 for the NMS head, with +0.86 duplicates per image [+0.71, +1.04] and equal box drift
 (IoU 0.93 vs 0.91). We did not run seeds 1–2 past the stop rule. With the class branch in FP32 (3 seeds) the NMS-free loss is
-5.9 AP (seed 0: 5.6), duplicates fall (−0.14), and the two heads are level; the rest is Entropy damage to both heads, which
+5.9 AP (seed 0: 5.6), duplicates fall (−0.13), and the two heads are level; the rest is Entropy damage to both heads, which
 is larger on YOLO26s (14–16% of objects lost) than on any other model.
 
 ## 4. Three cheap fixes
 
 1. **Mixed precision for one branch.** Keeping the one-to-one class branch (15 of 126 convolutions in YOLO26n) in FP32 removes the
    penalty on full val (objects lost 3.4% vs 3.5% for the NMS head; ΔAP −2.02, now better than the NMS head's −2.29) and on YOLO26s
-   full val (extra loss +4.0 → +0.8 pp; ΔAP −2.07 vs the NMS head's −2.48).
+   full val (extra loss +4.0 → +0.8 pp; ΔAP −2.07 vs the NMS head's −2.48). Under Entropy calibration it also stops the
+   duplicate leak on all four models (§3.6).
 2. **Keep the head's output convolutions in float.** Three convolutions on YOLO26n (or all twelve, matching Ultralytics' TensorRT
-   rule) remove about 80% of the extra object loss (§3.4). They are 2.0% of a one-to-one YOLO26n's multiply-accumulates and 0.8%
+   rule) remove about three quarters of the extra object loss (75–79%, §3.4). They are 2.0% of a one-to-one YOLO26n's multiply-accumulates and 0.8%
    of YOLO26s's, so the speed cost is bounded by compute share plus a Q/DQ boundary per conv. Ultralytics' ONNX INT8 export
-   now keeps them in float (ultralytics#27450, merged 2026-11-30). Ultralytics' own full-val measurement of that change: INT8
+   now keeps them in float (ultralytics#27450 by this paper's author, merged 2026-11-30). Ultralytics' own full-val measurement of that change: INT8
    mAP50-95 +0.4 to +1.3 across YOLO26 n–x, and with the end-to-end head (`nms=False`), YOLO26n INT8 detections above 0.25 rise
    from 17,950 to 21,595 (FP32: 22,997). On TensorRT the fix works in FP32 inside the QDQ graph, but not as Ultralytics' FP16
    layer constraint, because TensorRT still feeds those convs INT8 inputs; pinning the inputs to FP16 makes it work (§3.5).
@@ -293,14 +310,18 @@ TIDE [Bolya et al. 2020] supplies the duplicate-error measure used for P2.
 INT8 F1 peak moves from confidence 0.33 to 0.09 while mAP stays healthy, and maintainers attribute it to "confidence
 compression". Ultralytics PR #25020 keeps the final Sigmoid out of TensorRT INT8 for this reason. Model cards from Synaptics
 (tied duplicate boxes from saturated INT8 outputs) and EdgeFirst (end-to-end INT8 collapse on some NPUs) describe related
-symptoms without a controlled comparison. Our contribution relative to these reports is a paired measurement against the
+symptoms without a controlled comparison. Ultralytics' Hailo guide notes that quantization shifts YOLO26 scores down by about
+0.05 and advises lowering the threshold, and its end-to-end guide lists formats that silently fall back to the one-to-many head.
+Ultralytics PR #27520 removes duplicates that reduced-precision exports with embedded NMS produce through a different mechanism
+(precision loss in the per-class box offset), not the one studied here. Our contribution relative to these reports is a paired measurement against the
 same checkpoint's NMS head, a contrast with YOLOv10, and the finding that the shift builds up in the one-to-one class branch's
-convolutions upstream of the Sigmoid, so excluding the Sigmoid alone does not remove it (§3.4).
+convolutions upstream of the Sigmoid, so excluding the Sigmoid alone does not remove it (§3.4). The ONNX fix in §4 was
+contributed to Ultralytics by this paper's author (ultralytics#27450).
 
 ## 7. Reproducibility
 
 Code and run metadata: this repository. Every number cites a `runs/` directory; milestone tags pin the code (`full-val`, `cls-branch`,
-`margin-analysis`, `toolchains`, `cls-branch-s`, `out-float`, `headline-figure`, `latency-fixes`, `tensorrt`, `trt-headrule`, `calib-methods`, `entropy-clsbranch`, `entropy-clsbranch-s`). Prediction dumps are kept locally (29 GB) and can be
+`margin-analysis`, `toolchains`, `cls-branch-s`, `out-float`, `headline-figure`, `latency-fixes`, `tensorrt`, `trt-headrule`, `calib-methods`, `entropy-clsbranch`, `entropy-clsbranch-s`, `trt-s`). Prediction dumps are kept locally (59 GB) and can be
 regenerated with `src/phase2.py`; all metrics are recomputable from them with `src/phase3.py` / `src/phase3_stream.py`.
 
 ## Appendix A. RF-DETR nano
@@ -319,13 +340,13 @@ preprocessing (plain resize to 384, ImageNet normalisation) and post-processing 
 | median logit shift of the detection matched to each confident GT | −0.17 |
 
 INT8 costs RF-DETR accuracy, but not through a confidence shift: re-tuning the threshold recovers almost nothing, the optimal threshold
-barely moves, and the matched detections' confidence drops about as little as the YOLO NMS heads' (−0.15 to −0.28). The
+barely moves, and the matched detections' confidence drops about as little as the YOLO NMS heads' (−0.06 to −0.28). The
 YOLO26 penalty is therefore not a property of one-to-one assignment as such. (The shift here is measured per matched GT, since DETR
 queries cannot be paired by anchor; it is comparable to, not identical with, the anchor-based shift in §3.3.)
 
 ## References
 
-Links as checked in NOTES.md (§8 re-checks, 2026-11-28). Venues marked "arXiv" are not yet confirmed.
+Links as checked in NOTES.md (§8 re-checks, 2026-11-28; re-checked 2026-12-04). Venues marked "arXiv" are not yet confirmed.
 
 - Bolya et al. 2020, TIDE (ECCV). arXiv 2008.08115
 - Bouguerra et al. 2026, Quantization-Induced Flips Are Not Random (NeurIPS). neurips.cc/virtual/2026/poster/151104
@@ -337,20 +358,20 @@ Links as checked in NOTES.md (§8 re-checks, 2026-11-28). Venues marked "arXiv" 
 - Gu et al. 2026, Precision-Induced Miscalibration (ICML, PMLR v306).
 - Hooker et al. 2019, What Do Compressed DNNs Forget? arXiv 1911.05248; 2020, Characterising Bias in Compressed Models. arXiv 2010.03058
 - *Is INT8 Portable?* 2026. arXiv 2609.16085
-- Küppers et al. 2020, Multivariate Confidence Calibration for Object Detection. arXiv 2004.13546
+- Küppers et al. 2020, Multivariate Confidence Calibration for Object Detection (CVPR Workshops, SAIAD). arXiv 2004.13546
 - Kuzucu, Oksuz et al. 2024, On Calibration of Object Detectors (ECCV). arXiv 2405.20459
-- Nagel et al. 2019, Data-Free Quantization. arXiv 1906.04721
-- Park, Sobolewski, Azizan 2024, UQ in Detection Transformers (arXiv). arXiv 2412.01782
+- Nagel et al. 2019, Data-Free Quantization (ICCV). arXiv 1906.04721
+- Park, Sobolewski, Azizan 2024, Uncertainty Quantification in Detection Transformers: Object-Level Calibration and Image-Level Reliability. arXiv 2412.01782
 - Q-DETR 2023. arXiv 2304.00253 · AQ-DETR 2024 (AAAI).
 - Quantization Robustness to Input Degradations (YOLO, TensorRT) 2025. arXiv 2508.19600
-- RoyChowdhury et al. 2019, threshold transfer by histogram matching. arXiv 1904.07305
+- RoyChowdhury et al. 2019, threshold transfer by histogram matching (CVPR). arXiv 1904.07305
 - Sapkota et al. 2025, YOLO26 review. arXiv 2509.25164
 - Sun et al. 2021, What Makes for End-to-End Object Detection? (ICML). arXiv 2012.05780
 - Synaptics yolov26n_od model card. huggingface.co/Synaptics/yolov26n_od
 - The Undetected Damage of Quantization on Retrieval 2026. arXiv 2609.24322
-- Ultralytics issue #24668 and PR #25020. github.com/ultralytics/ultralytics
+- Ultralytics issue #24668, PRs #25020, #27340, #27450, #27520; Hailo and end-to-end detection guides (docs.ultralytics.com). github.com/ultralytics/ultralytics
 - Wang et al. 2021, DeFCN/POTO (CVPR).
 - Wang et al. 2024, YOLOv10 (NeurIPS). arXiv 2405.14458
-- Xia et al. 2021, Dilemma between Confidence and Calibration in Quantized NNs. arXiv 2111.08163
+- Xia et al. 2021, Dilemma between Confidence and Calibration in Quantized NNs (NeurIPS Workshop, ICBINB). arXiv 2111.08163
 - Robinson et al. 2026, RF-DETR (ICLR). arXiv 2511.09554
 - Zhou et al. 2021, FCOS-PSS. arXiv 2101.11782
