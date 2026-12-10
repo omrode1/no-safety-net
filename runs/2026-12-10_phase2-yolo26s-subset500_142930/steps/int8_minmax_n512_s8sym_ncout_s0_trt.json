@@ -1,0 +1,71 @@
+{
+  "precision": "int8",
+  "exec": "trt",
+  "recipe": {
+    "source": "yolo26s_rawheads_fp32.onnx",
+    "seed": 0,
+    "n_calib": 512,
+    "method": "minmax",
+    "per_channel": true,
+    "activations": "s8sym",
+    "weights": "s8",
+    "format": "QDQ",
+    "activation_symmetric": true,
+    "bias_quantized": false,
+    "ops": [
+      "Conv",
+      "Gemm",
+      "MatMul"
+    ],
+    "out_float": false,
+    "keep_float": null,
+    "n_nodes_kept_float": 0,
+    "sym_tensors": null,
+    "n_tensors_symmetric": 0,
+    "conv_outputs_quantized": false,
+    "histograms": null,
+    "hist_bins": null,
+    "percentile": null,
+    "calib_sha1": "2937d5a735b64f13d10f87bf2ba4e69d17d6c83e",
+    "trt": {
+      "runtime": "tensorrt 10.15.1.29",
+      "mode": "qdq",
+      "source": "int8_minmax_n512_s8sym_ncout_s0.onnx",
+      "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+      "tf32": false
+    }
+  },
+  "o2m": {
+    "AP": 0.45581515633886566,
+    "AP50": 0.628268670487221,
+    "AP75": 0.5047873126643139,
+    "APs": 0.25784154343166443,
+    "APm": 0.551126868538575,
+    "APl": 0.6253104361130575,
+    "AR1": 0.35260951214429787,
+    "AR10": 0.6027151864563526,
+    "AR100": 0.6535089157116603,
+    "ARs": 0.4552551109559504,
+    "ARm": 0.7287911412209762,
+    "ARl": 0.8029560014453682
+  },
+  "o2o": {
+    "AP": 0.45060828689303833,
+    "AP50": 0.6157884019667798,
+    "AP75": 0.49543634958890914,
+    "APs": 0.2511869109820712,
+    "APm": 0.5487408765758347,
+    "APl": 0.6134310935274077,
+    "AR1": 0.347023825890486,
+    "AR10": 0.5889485247146722,
+    "AR100": 0.6485723259210678,
+    "ARs": 0.452632202157098,
+    "ARm": 0.7242048195784584,
+    "ARl": 0.8179318383863766
+  },
+  "images_with_no_dets": {
+    "o2m": 0,
+    "o2o": 0
+  },
+  "seconds": 14.3
+}

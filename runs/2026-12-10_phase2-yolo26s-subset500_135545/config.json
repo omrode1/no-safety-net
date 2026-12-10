@@ -1,0 +1,39 @@
+{
+  "phase": 2,
+  "weights": "yolo26s.pt",
+  "split": "subset500",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "exec": [
+    "emu"
+  ],
+  "quantizer": "ort",
+  "method": "minmax",
+  "n_calib": 512,
+  "act": "s8",
+  "out_float": false,
+  "per_tensor": false,
+  "weight_bits": 8,
+  "keep_float": null,
+  "kf_tag": null,
+  "sym_tensors": "^/cv3[.].*Mul_output",
+  "sym_tag": "o2mclsmul",
+  "trt_keep_dtype": "fp16",
+  "trt_keep_input": false,
+  "no_fp16": true,
+  "k": 300,
+  "imgsz": 640,
+  "letterbox": "square",
+  "conf": 0.001,
+  "iou_nms": 0.7,
+  "max_det": 300,
+  "reference": "fp32",
+  "git": {
+    "commit": "24cb32402b7340fe4739a5bcd1a6ec7d01484952",
+    "branch": "exp/trt-trace-26s",
+    "dirty": true
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "source": "yolo26s_rawheads_fp32.onnx",
+  "seed": 2,
+  "n_calib": 512,
+  "method": "minmax",
+  "per_channel": true,
+  "activations": "s8",
+  "weights": "s8",
+  "format": "QDQ",
+  "activation_symmetric": false,
+  "bias_quantized": true,
+  "ops": [
+    "Conv",
+    "Gemm",
+    "MatMul"
+  ],
+  "out_float": false,
+  "keep_float": null,
+  "n_nodes_kept_float": 0,
+  "sym_tensors": "^/cv3[.]",
+  "n_tensors_symmetric": 36,
+  "histograms": null,
+  "hist_bins": null,
+  "percentile": null,
+  "calib_sha1": "41d38fa7459f4ce5514b5e0930ab6117a8703cc7"
+}

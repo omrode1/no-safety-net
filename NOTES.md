@@ -890,3 +890,126 @@ Reading:
   (PR #27340), the calibrator family under which we see duplicates leak; ModelOpt itself untested. Added Ultralytics' Hailo
   guide (scores shift ~0.05), end-to-end guide (fallback to the one-to-many head), PR #27520 (different duplicate mechanism),
   four confirmed venues, Park et al.'s current title, and a disclosure that ultralytics#27450 is by the paper's author.
+
+### 2026-12-10 · YOLO26s TensorRT trace · symmetric ranges damage the one-to-many class branch; Conv+SiLU fusion spares the one-to-one head
+Why: the 2026-12-04 entry left "which one-to-many layers TensorRT's calibration damages on YOLO26s" untraced. On TensorRT
+calibration the NMS head lost 7.2% of objects (ORT MinMax: 2.9%) with its runner-up scores falling ~0.09, and the heads tied.
+
+**Machine change.** Work moved to Linux (Ubuntu, Python 3.12.3) with an RTX 3050 6 GB Laptop GPU (Ampere). Same pinned stack:
+torch 2.14.1+cu126, TensorRT 10.15.1.29, ORT 1.32.0, Ultralytics 8.4.220. Checks:
+- Phase 0 YOLO26s (`2026-12-05_phase0-sanity_154252`): same accepted ONNX-parity exception as 2026-11-29 (max |Δ| 3.3e-3 vs
+  3.2e-3); FP32 subset AP equal to the old machine to 6 decimals (0.489240 / 0.476520).
+- **TF32.** TensorRT FP32 vs ORT FP32 first differed in the 4th decimal (−0.03 / −0.014 AP; `trtcheck-yolo26s_154346`). On
+  Ampere TensorRT runs "FP32" layers in TF32 by default; the GTX 1650 Ti (Turing) has none. `src/trt.py` now clears the TF32
+  flag (recipe field `tf32: false`); after that TensorRT = ORT to 7 decimals (`_154630`). `_154346` is the only TF32 engine.
+- `src/trt.py` also saves, per calibrated engine, TensorRT's calibration cache (`.calib`, per-tensor scales) and the engine
+  inspector's layer report (`.layers.json`, DETAILED profiling: per-layer precision and fusion).
+
+**Reproduction on the RTX 3050** (TensorRT MinMax calibration, INT8 + FP16, 512 calib imgs, 3 seeds, 500 imgs;
+phase2 `2026-12-05_..._154825`, phase3 `2026-12-10_..._115819`): objects lost 7.2% [5.8, 8.6] / 6.6% [5.4, 7.9] (old GPU
+7.2 / 7.0), runner-up −0.090 / −0.009 (old −0.091 / −0.010), Δgap +0.007 / −0.051 (same). Reproduces. One difference: ΔAP is
+~1 point larger on both heads (−2.99 / −2.50 vs −2.04 / −1.72) while objects lost and score shifts are unchanged; not chased
+(probably kernel / tactic choice).
+- Process: the first resume of this run lost its log when the scratchpad was cleared (session restart); seed 2 was resumed
+  with `--resume` (finished steps skipped). `2026-12-10_phase3-..._115752` is an aborted Phase 3 (TIDE bug below).
+- **TIDE bug (fresh machines only).** `subset_gt()` built the subset GT from the box-only annotation copy; tidecv's COCO
+  loader needs `segmentation` on every annotation (KeyError). Windows never hit it: its subset file predated the box-only copy.
+  Fix: build from the full annotations; the cache name gained `_seg` so stale box-only subsets are never reused.
+
+**Static evidence (no GPU).** Layer report: every conv of both heads (box and class, 3 scales) runs INT8-in / INT8-weights;
+only each branch's last conv outputs float, and each Conv is fused with its SiLU (`Conv + PWN(Sigmoid, Mul)`), so the
+pre-activation tensor is never quantized. Calibration ranges: TensorRT's amax equals ORT's symmetric MinMax amax on every head
+tensor (ratio 0.99608 = 127/127.5, the scale convention). So neither layer placement nor ranges single out the NMS head.
+
+**Symmetric vs asymmetric.** TensorRT calibration is symmetric (zero point 0); the paper's ORT recipe is asymmetric. ORT
+QDQ with symmetric activations (`--act s8sym`; phase2 `_123439`, phase3 `_124537`):
+
+| YOLO26s, 3 seeds, 500 imgs (NMS / NMS-free) | objects lost | Δ runner-up (o2m) | Δgap (o2o) | ΔAP |
+|---|---|---|---|---|
+| ORT asym MinMax emu (paper ref., 2026-11-29 `_005113`) | 2.9% / 6.5% | −0.002 | −0.052 | −2.93 / −3.01 |
+| ORT s8sym emu | 9.3% / 13.6% | −0.094 | −0.125 | −6.83 / −6.57 |
+| ORT s8sym, same QDQ model on TensorRT | 7.5% / 11.6% | −0.078 | −0.108 | −4.78 / −4.59 |
+| TensorRT calibration (RTX 3050) | 7.2% / 6.6% | −0.090 | −0.051 | −2.99 / −2.50 |
+
+The NMS-head signature appears in CPU emulation, without TensorRT: it comes from the symmetric range.
+
+**Bisection** (`scripts/run_sym_bisect.sh`, new `--sym-tensors REGEX --sym-tag T`: asymmetric recipe, symmetric only on the
+activation tensors matching REGEX, via ORT TensorQuantOverrides; CPU emu, 3 seeds, 500 imgs):
+
+| symmetric only on | objects lost | Δ runner-up (o2m) | Δgap (o2o) | phase2 / phase3 |
+|---|---|---|---|---|
+| all | 9.3% / 13.8% | −0.095 | −0.126 | `_124815` / `_125538` |
+| trunk (backbone + neck) | 5.3% / 9.0% | −0.025 | −0.075 | `_125621` / `_130400` |
+| o2m head (hidden + outputs) | 6.7% / 6.1% | −0.071 | −0.051 | `_130451` / `_131221` |
+| o2o head (hidden + outputs) | 2.9% / 10.8% | −0.002 | −0.106 | `_131307` / `_132036` |
+| o2m outputs | 3.7% / 6.1% | −0.003 | −0.051 | `_132149` / `_132918` |
+| o2m hidden box (`cv2`) | 3.0% / 6.1% | −0.002 | −0.051 | `_133006` / `_133740` |
+| o2m hidden class (`cv3`) | 5.3% / 6.1% | −0.071 | −0.051 | `_133829` / `_134603` |
+| o2o outputs | 2.9% / 6.1% | −0.002 | −0.052 | `_134652` / `_135422` |
+| o2m class, post-SiLU (`Mul`) | 6.6% / 6.1% | **−0.096** | −0.051 | `_135545` / `_140251` |
+| o2m class, pre-activation (`Conv`) | 3.3% / 6.1% | −0.017 | −0.051 | `_140340` / `_141111` |
+| o2o, post-SiLU | 2.9% / 8.9% | −0.002 | −0.082 | `_141200` / `_141927` |
+| o2o, pre-activation | 2.9% / 5.7% | −0.002 | −0.033 | `_142015` / `_142741` |
+
+Reading:
+- **The NMS-head damage is the 12 post-SiLU activations of the one-to-many class branch, quantized symmetrically.** Alone
+  they reproduce TensorRT's runner-up drop (−0.096 vs −0.090) and most of its loss (6.6% vs 7.2%); the rest of the o2m head
+  and its box branch add nothing. Those are exactly the tensors TensorRT quantizes there.
+- The one-to-one head is hurt by symmetric post-SiLU activations in ORT (8.9%), yet not under TensorRT. Ranges are identical,
+  so the difference is which tensors are quantized: ORT's QDQ recipe also quantizes every Conv's pre-activation output; TensorRT's
+  fused Conv+SiLU never does.
+
+**Fusion test.** New `--no-conv-out` (ORT `OpTypesToExcludeOutputQuantization=['Conv']`: Conv outputs float, Conv inputs
+quantized, head outputs float, as in TensorRT's fused kernels). phase2 `_142930` / phase3 `_143818`, and control `_143947` /
+`_144645`:
+
+| (NMS / NMS-free) | objects lost | Δ runner-up (o2m) | Δgap (o2o) | ΔAP |
+|---|---|---|---|---|
+| s8sym + no conv-out quant, emu | 7.0% / 6.5% | −0.085 | −0.044 | −3.13 / −2.65 |
+| same QDQ model on TensorRT | 7.1% / 7.4% | −0.084 | −0.044 | −3.29 / −2.63 |
+| TensorRT calibration | 7.2% / 6.6% | −0.090 | −0.051 | −2.99 / −2.50 |
+| control: s8 (asym) + no conv-out quant, emu | 1.9% / 3.8% | −0.006 | −0.031 | −1.47 / −1.27 |
+
+- **Trace closed.** Symmetric ranges + no quantization of Conv outputs reproduces TensorRT's calibration on both heads, in CPU
+  emulation. On YOLO26s, TensorRT's symmetric calibration damages the one-to-many class branch's post-SiLU activations, and
+  its Conv+SiLU fusion spares the one-to-one head the damage that quantized pre-activation outputs would add. Together they
+  tie the heads and hide the NMS-free penalty.
+- **Side finding (lead, not a result).** The control keeps the paper's asymmetric recipe but leaves Conv outputs float:
+  objects lost 1.9% / 3.8% (paper recipe 2.9% / 6.5%), ΔAP about half. The NMS-free penalty persists (+1.9 pp vs +3.6 pp).
+  Emulation only: ORT's real INT8 kernels fuse QDQ chains differently, and latency is unmeasured. Worth a check before any claim.
+- **Confirmed on TensorRT.** TensorRT calibration with the one-to-many class branch constrained to FP16 (`--keep-float
+  '^/cv3[.]' --kf-tag o2mcls`, 39 layers; phase2 `_145252` / phase3 `_145919`): objects lost 3.7% [2.9, 4.7] / 6.6% [5.4, 7.9],
+  runner-up −0.018 (was −0.090), Δgap o2o −0.051 (unchanged), ΔAP −2.72 / −2.50. The NMS head recovers to about ORT's level
+  and the NMS-free penalty reappears on TensorRT at this size: +2.9 pp (YOLO26n TensorRT: +4.2 pp). The 2026-12-04 tie was
+  the NMS control being damaged, not the NMS-free head being spared. The whole class branch was pinned (not only its SiLU
+  outputs) because a float output alone can be re-quantized at the next conv's input (2026-12-01 head-rule lesson).
+
+Code review (2026-12-10): an external agent (`agy`) reviewed the branch diff read-only; findings checked by hand. Fixed: the
+TIDE cache name (above); `--sym-tensors` / `--no-conv-out` are refused unless `--quantizer ort` (they were silently ignored
+for trt/nncf while still naming the run `_sym…`); initializers can never get a symmetric override; the recipe field
+`n_tensors_symmetric` is now `n_tensors_sym_matched` (it counts regex matches; ORT quantizes a subset; runs before the rename
+carry the old name); the bisection script takes several arguments and judges Phase 3 by exit code. Not a bug: TF32 off is
+intended. Wrong claim rejected: `hash()` of a tuple of ints is not salted by PYTHONHASHSEED (tested).
+Second review round (`agy`, the `--no-conv-out` code and the fixes): one real bug, introduced by my own fix: a new comment
+swallowed the recipe field `conv_outputs_quantized` on the same line (fixed; the two `--no-conv-out` runs predate the edit and
+record `"conv_outputs_quantized": false`). Also fixed: `--sym-tensors` with `--act` other than s8 and `--no-conv-out` with
+`--out-float` are refused up front; with `--no-conv-out`, Conv outputs no longer count as symmetric-override matches; the
+script's exit status reflects failed arms. `agy` also checked all 17 groups of numbers above against the run dirs and the
+run configs against their labels: all match. It confirmed in ORT 1.32's source that `OpTypesToExcludeOutputQuantization=['Conv']`
+keeps Conv inputs (79 post-SiLU tensors) quantized and the 12 head outputs float.
+
+Docs check (`agy` web search, 2026-12-10; spot-checked where marked):
+- TensorRT implicit INT8 is symmetric (zero point 0, amax/127) for both MinMax and Entropy calibrators (NVIDIA docs, "Working
+  with Quantized Types"); matches our cache (amax = scale x 127).
+- TensorRT pointwise fusion merges Sigmoid + Mul into the conv (`Conv + PWN(PWN(Sigmoid), Mul)`); fused intermediates get no
+  INT8 scale. Seen directly in our layer reports. Caveat from the search (unverified): some builds fall back unfused.
+- ORT `quantize_static` QDQ quantizes Conv outputs by default; `OpTypesToExcludeOutputQuantization` turns that off.
+- Ultralytics 8.4.220 ONNX INT8 (`utils/export/onnx.py`, read locally): `quantize_static(..., nodes_to_exclude, per_channel)`,
+  i.e. ORT defaults: S8 activations, Conv outputs quantized, as in our paper recipe. (The search claimed QUInt8: wrong for
+  this version.) So the side finding above would bear on Ultralytics' ORT path, if it holds on real kernels.
+- Prior work: Q-YOLO (arXiv 2307.04816) on SiLU's asymmetric range wasting symmetric INT8 codes (general, not head-specific).
+  No source found isolating symmetric post-SiLU activations in the one-to-many class branch, or quantized pre-activation
+  outputs, as the cause of a head-specific loss. Unverified leads from the search, to read before citing: arXiv 2606.03748
+  (YOLO26 INT8 numbers), YOLOv10 issues on one-to-one head PTQ sensitivity.
+Process: pytest on this machine needs `env -u PYTHONPATH PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` (a ROS plugin under /opt/ros
+crashes collection); 73 tests pass. Log of all runs: `trace_26s.log` (not committed).

@@ -1,0 +1,455 @@
+{
+  "configs": {
+    "fp32": {
+      "precision": "fp32",
+      "o2m": {
+        "AP": 0.48923975083636834,
+        "AP50": 0.656380793969181,
+        "AP75": 0.5316165368630058,
+        "APs": 0.2844578207906469,
+        "APm": 0.5861927792706308,
+        "APl": 0.6739767818936873,
+        "AR1": 0.3860999866087556,
+        "AR10": 0.6261923011074315,
+        "AR100": 0.6777087486718233,
+        "ARs": 0.48585001659707444,
+        "ARm": 0.751451590762895,
+        "ARl": 0.8458658045292986
+      },
+      "o2o": {
+        "AP": 0.4765199953460296,
+        "AP50": 0.6439264577188472,
+        "AP75": 0.5128749047326913,
+        "APs": 0.2747223415053989,
+        "APm": 0.5784863741596727,
+        "APl": 0.6408777813713533,
+        "AR1": 0.37017816772938017,
+        "AR10": 0.6216703206492528,
+        "AR100": 0.682271579665184,
+        "ARs": 0.48608295376691274,
+        "ARm": 0.7597021498656943,
+        "ARl": 0.8448387583810063
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 1
+      },
+      "seconds": 36.1,
+      "dAP": {
+        "o2m": 0.0,
+        "o2o": 0.0
+      }
+    },
+    "int8_minmax_n512_s8sym_s0_emu": {
+      "precision": "int8",
+      "exec": "emu",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "seed": 0,
+        "n_calib": 512,
+        "method": "minmax",
+        "per_channel": true,
+        "activations": "s8sym",
+        "weights": "s8",
+        "format": "QDQ",
+        "activation_symmetric": true,
+        "bias_quantized": false,
+        "ops": [
+          "Conv",
+          "Gemm",
+          "MatMul"
+        ],
+        "out_float": false,
+        "keep_float": null,
+        "n_nodes_kept_float": 0,
+        "histograms": null,
+        "hist_bins": null,
+        "percentile": null,
+        "calib_sha1": "2937d5a735b64f13d10f87bf2ba4e69d17d6c83e"
+      },
+      "o2m": {
+        "AP": 0.42604780992820074,
+        "AP50": 0.5997316790808266,
+        "AP75": 0.4751876613133788,
+        "APs": 0.23452656090640492,
+        "APm": 0.5162664112031218,
+        "APl": 0.5867499570036007,
+        "AR1": 0.32269523053734483,
+        "AR10": 0.5754521907627655,
+        "AR100": 0.6249945792286462,
+        "ARs": 0.42232326673876996,
+        "ARm": 0.7010044718806736,
+        "ARl": 0.7815738592861804
+      },
+      "o2o": {
+        "AP": 0.4175972954559969,
+        "AP50": 0.5873931926436383,
+        "AP75": 0.4563701487014112,
+        "APs": 0.22583062188752373,
+        "APm": 0.49294327199418725,
+        "APl": 0.5851838084535563,
+        "AR1": 0.32839695330035207,
+        "AR10": 0.5565678549960651,
+        "AR100": 0.6170446107866445,
+        "ARs": 0.41181897767323433,
+        "ARm": 0.6977118583491514,
+        "ARl": 0.7832112114722447
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 0
+      },
+      "seconds": 70.0,
+      "dAP": {
+        "o2m": -0.0631919409081676,
+        "o2o": -0.05892269989003274
+      }
+    },
+    "int8_minmax_n512_s8sym_s0_trt": {
+      "precision": "int8",
+      "exec": "trt",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "seed": 0,
+        "n_calib": 512,
+        "method": "minmax",
+        "per_channel": true,
+        "activations": "s8sym",
+        "weights": "s8",
+        "format": "QDQ",
+        "activation_symmetric": true,
+        "bias_quantized": false,
+        "ops": [
+          "Conv",
+          "Gemm",
+          "MatMul"
+        ],
+        "out_float": false,
+        "keep_float": null,
+        "n_nodes_kept_float": 0,
+        "histograms": null,
+        "hist_bins": null,
+        "percentile": null,
+        "calib_sha1": "2937d5a735b64f13d10f87bf2ba4e69d17d6c83e",
+        "trt": {
+          "runtime": "tensorrt 10.15.1.29",
+          "mode": "qdq",
+          "source": "int8_minmax_n512_s8sym_s0.onnx",
+          "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+          "tf32": false
+        }
+      },
+      "o2m": {
+        "AP": 0.4432814529548036,
+        "AP50": 0.6191195298379057,
+        "AP75": 0.4963152228599362,
+        "APs": 0.2509588956253887,
+        "APm": 0.5449456437252916,
+        "APl": 0.613562358134294,
+        "AR1": 0.3317539365311869,
+        "AR10": 0.5793291199090221,
+        "AR100": 0.6325082939002447,
+        "ARs": 0.4375876260885958,
+        "ARm": 0.7258017907840003,
+        "ARl": 0.7942927281435834
+      },
+      "o2o": {
+        "AP": 0.4306344184051264,
+        "AP50": 0.5972842277153618,
+        "AP75": 0.4749560596350935,
+        "APs": 0.239584901953393,
+        "APm": 0.52077848285326,
+        "APl": 0.5912368244094169,
+        "AR1": 0.3276795383446743,
+        "AR10": 0.5764780238322088,
+        "AR100": 0.6294580919673856,
+        "ARs": 0.4268217426982449,
+        "ARm": 0.7090661206432444,
+        "ARl": 0.8073076401304341
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 0
+      },
+      "seconds": 15.9,
+      "dAP": {
+        "o2m": -0.04595829788156475,
+        "o2o": -0.04588557694090323
+      }
+    },
+    "int8_minmax_n512_s8sym_s1_emu": {
+      "precision": "int8",
+      "exec": "emu",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "seed": 1,
+        "n_calib": 512,
+        "method": "minmax",
+        "per_channel": true,
+        "activations": "s8sym",
+        "weights": "s8",
+        "format": "QDQ",
+        "activation_symmetric": true,
+        "bias_quantized": false,
+        "ops": [
+          "Conv",
+          "Gemm",
+          "MatMul"
+        ],
+        "out_float": false,
+        "keep_float": null,
+        "n_nodes_kept_float": 0,
+        "histograms": null,
+        "hist_bins": null,
+        "percentile": null,
+        "calib_sha1": "0cf7cfe2d684706bc7c4f77509110527dbda4bd7"
+      },
+      "o2m": {
+        "AP": 0.41433295584925,
+        "AP50": 0.5953257428918397,
+        "AP75": 0.4577804797735791,
+        "APs": 0.22747135780341418,
+        "APm": 0.5014940799505713,
+        "APl": 0.5674846589566699,
+        "AR1": 0.32604575359250376,
+        "AR10": 0.5672201409161413,
+        "AR100": 0.6164202664346806,
+        "ARs": 0.4230484727955052,
+        "ARm": 0.69324700251811,
+        "ARl": 0.7571158784082507
+      },
+      "o2o": {
+        "AP": 0.39941808767091147,
+        "AP50": 0.5693159259208906,
+        "AP75": 0.4370091476357964,
+        "APs": 0.2119584248029304,
+        "APm": 0.4910959012639075,
+        "APl": 0.5486299588786685,
+        "AR1": 0.32171114669653883,
+        "AR10": 0.5579015851556679,
+        "AR100": 0.6154865471098766,
+        "ARs": 0.4112022364089004,
+        "ARm": 0.6871300253138852,
+        "ARl": 0.760086372420234
+      },
+      "images_with_no_dets": {
+        "o2m": 1,
+        "o2o": 0
+      },
+      "seconds": 72.3,
+      "dAP": {
+        "o2m": -0.07490679498711833,
+        "o2o": -0.07710190767511815
+      }
+    },
+    "int8_minmax_n512_s8sym_s1_trt": {
+      "precision": "int8",
+      "exec": "trt",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "seed": 1,
+        "n_calib": 512,
+        "method": "minmax",
+        "per_channel": true,
+        "activations": "s8sym",
+        "weights": "s8",
+        "format": "QDQ",
+        "activation_symmetric": true,
+        "bias_quantized": false,
+        "ops": [
+          "Conv",
+          "Gemm",
+          "MatMul"
+        ],
+        "out_float": false,
+        "keep_float": null,
+        "n_nodes_kept_float": 0,
+        "histograms": null,
+        "hist_bins": null,
+        "percentile": null,
+        "calib_sha1": "0cf7cfe2d684706bc7c4f77509110527dbda4bd7",
+        "trt": {
+          "runtime": "tensorrt 10.15.1.29",
+          "mode": "qdq",
+          "source": "int8_minmax_n512_s8sym_s1.onnx",
+          "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+          "tf32": false
+        }
+      },
+      "o2m": {
+        "AP": 0.44058705832002554,
+        "AP50": 0.6166075161431003,
+        "AP75": 0.490649253754732,
+        "APs": 0.2441035665274447,
+        "APm": 0.5306878149837209,
+        "APl": 0.6059571082528372,
+        "AR1": 0.3405306799988854,
+        "AR10": 0.5823100208769548,
+        "AR100": 0.6322223264389579,
+        "ARs": 0.4532027978246548,
+        "ARm": 0.7059354403306414,
+        "ARl": 0.7725234261691217
+      },
+      "o2o": {
+        "AP": 0.42538526272214666,
+        "AP50": 0.5935627319775225,
+        "AP75": 0.47327931501222875,
+        "APs": 0.24603559921184215,
+        "APm": 0.5156377133339992,
+        "APl": 0.5865085199523351,
+        "AR1": 0.3433701840144249,
+        "AR10": 0.5796000637032135,
+        "AR100": 0.6359155797356121,
+        "ARs": 0.454053417619741,
+        "ARm": 0.7112074945999247,
+        "ARl": 0.7721204868196615
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 0
+      },
+      "seconds": 13.0,
+      "dAP": {
+        "o2m": -0.0486526925163428,
+        "o2o": -0.05113473262388296
+      }
+    },
+    "int8_minmax_n512_s8sym_s2_emu": {
+      "precision": "int8",
+      "exec": "emu",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "seed": 2,
+        "n_calib": 512,
+        "method": "minmax",
+        "per_channel": true,
+        "activations": "s8sym",
+        "weights": "s8",
+        "format": "QDQ",
+        "activation_symmetric": true,
+        "bias_quantized": false,
+        "ops": [
+          "Conv",
+          "Gemm",
+          "MatMul"
+        ],
+        "out_float": false,
+        "keep_float": null,
+        "n_nodes_kept_float": 0,
+        "histograms": null,
+        "hist_bins": null,
+        "percentile": null,
+        "calib_sha1": "41d38fa7459f4ce5514b5e0930ab6117a8703cc7"
+      },
+      "o2m": {
+        "AP": 0.4225798574763716,
+        "AP50": 0.6037806949764357,
+        "AP75": 0.4723007249736482,
+        "APs": 0.23452067230670182,
+        "APm": 0.5123730837509868,
+        "APl": 0.5788278743333899,
+        "AR1": 0.33222354769071005,
+        "AR10": 0.5697763495211902,
+        "AR100": 0.6264049314701625,
+        "ARs": 0.4233329435873304,
+        "ARm": 0.7102042395578505,
+        "ARl": 0.762551427673118
+      },
+      "o2o": {
+        "AP": 0.4155272147667843,
+        "AP50": 0.5864438064450314,
+        "AP75": 0.4561469058491837,
+        "APs": 0.23915089019768732,
+        "APm": 0.4997050729524364,
+        "APl": 0.5878483631603908,
+        "AR1": 0.328364688700463,
+        "AR10": 0.5645443181080004,
+        "AR100": 0.6228603503878296,
+        "ARs": 0.41683694017207,
+        "ARm": 0.6886581327157333,
+        "ARl": 0.7835939935936366
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 1
+      },
+      "seconds": 72.4,
+      "dAP": {
+        "o2m": -0.06665989335999672,
+        "o2o": -0.06099278057924534
+      }
+    },
+    "int8_minmax_n512_s8sym_s2_trt": {
+      "precision": "int8",
+      "exec": "trt",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "seed": 2,
+        "n_calib": 512,
+        "method": "minmax",
+        "per_channel": true,
+        "activations": "s8sym",
+        "weights": "s8",
+        "format": "QDQ",
+        "activation_symmetric": true,
+        "bias_quantized": false,
+        "ops": [
+          "Conv",
+          "Gemm",
+          "MatMul"
+        ],
+        "out_float": false,
+        "keep_float": null,
+        "n_nodes_kept_float": 0,
+        "histograms": null,
+        "hist_bins": null,
+        "percentile": null,
+        "calib_sha1": "41d38fa7459f4ce5514b5e0930ab6117a8703cc7",
+        "trt": {
+          "runtime": "tensorrt 10.15.1.29",
+          "mode": "qdq",
+          "source": "int8_minmax_n512_s8sym_s2.onnx",
+          "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+          "tf32": false
+        }
+      },
+      "o2m": {
+        "AP": 0.4405689811778809,
+        "AP50": 0.6197609849282797,
+        "AP75": 0.4883869881539106,
+        "APs": 0.26111247018799705,
+        "APm": 0.5472024200300185,
+        "APl": 0.6067595956708982,
+        "AR1": 0.339212230822295,
+        "AR10": 0.5904139878751609,
+        "AR100": 0.6433793242317348,
+        "ARs": 0.447265535639857,
+        "ARm": 0.7344300219987492,
+        "ARl": 0.7844925012898702
+      },
+      "o2o": {
+        "AP": 0.435974417354215,
+        "AP50": 0.6138464290269197,
+        "AP75": 0.4675416944636951,
+        "APs": 0.25203504327700677,
+        "APm": 0.5266418939719825,
+        "APl": 0.5937054049748527,
+        "AR1": 0.3329249943792174,
+        "AR10": 0.5744644871197971,
+        "AR100": 0.6266317972160208,
+        "ARs": 0.4250187065842468,
+        "ARm": 0.7051864620238291,
+        "ARl": 0.7938367460168231
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 0
+      },
+      "seconds": 13.4,
+      "dAP": {
+        "o2m": -0.048670769658487434,
+        "o2o": -0.04054557799181463
+      }
+    }
+  }
+}

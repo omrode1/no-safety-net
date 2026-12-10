@@ -1,0 +1,10 @@
+{
+  "phase": "trt-check",
+  "cmd": "check",
+  "weights": "yolo26s.pt",
+  "git": {
+    "commit": "24cb32402b7340fe4739a5bcd1a6ec7d01484952",
+    "branch": "exp/trt-trace-26s",
+    "dirty": true
+  }
+}

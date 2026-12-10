@@ -26,7 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
-WORKSPACE = 1 << 30  # 1 GiB: the GPU has 4 GB
+WORKSPACE = 1 << 30  # 1 GiB: the GTX 1650 Ti had 4 GB; kept on the RTX 3050 (6 GB) so builds stay comparable
 
 
 def _logger():
@@ -57,8 +57,11 @@ def build_engine(onnx_path: Path, engine_path: Path, mode: str, seed: int = 0, n
     cache_file = WEIGHTS / f"trt{trt.__version__}_timing.cache"
     cache = config.create_timing_cache(cache_file.read_bytes() if cache_file.exists() else b"")
     config.set_timing_cache(cache, ignore_mismatch=False)
+    # No TF32: on Ampere and newer, TensorRT runs "FP32" layers in TF32 (10-bit mantissa) by default. The GTX 1650 Ti
+    # (Turing) has no TF32, so the paper's engines ran true FP32. Clearing the flag keeps engines comparable across GPUs.
+    config.clear_flag(trt.BuilderFlag.TF32)
     recipe = {"runtime": f"tensorrt {trt.__version__}", "mode": mode, "source": onnx_path.name,
-              "gpu": torch.cuda.get_device_name(0)}
+              "gpu": torch.cuda.get_device_name(0), "tf32": False}
     if mode == "qdq":
         config.set_flag(trt.BuilderFlag.INT8)  # explicit Q/DQ; harmless if TensorRT infers it
     elif mode == "cal":
@@ -83,7 +86,9 @@ def build_engine(onnx_path: Path, engine_path: Path, mode: str, seed: int = 0, n
                 return None
 
             def write_calibration_cache(self, cache):
-                pass
+                # Keep TensorRT's per-tensor scales (text: "<tensor>: <hex float32 scale>"). They let us compare its
+                # ranges with ORT's MinMax ranges tensor by tensor (NOTES 2026-12-05, YOLO26s trace).
+                Path(str(engine_path) + ".calib").write_bytes(bytes(cache))
 
         config.set_flag(trt.BuilderFlag.INT8)
         config.set_flag(trt.BuilderFlag.FP16)
@@ -114,11 +119,17 @@ def build_engine(onnx_path: Path, engine_path: Path, mode: str, seed: int = 0, n
                    "kept_layers": kept, "input_producers_kept": fed}
     elif mode != "fp32":
         raise ValueError(mode)
+    # DETAILED profiling keeps layer names, fusions and per-tensor precisions in the engine, so the inspector can
+    # report which layers TensorRT actually ran in INT8. It changes no tactic choice.
+    config.profiling_verbosity = trt.ProfilingVerbosity.DETAILED
     blob = builder.build_serialized_network(network, config)
     if blob is None:
         raise RuntimeError(f"TensorRT engine build failed for {onnx_path}")
     cache_file.write_bytes(bytes(config.get_timing_cache().serialize()))
     engine_path.write_bytes(bytes(blob))
+    engine = trt.Runtime(log).deserialize_cuda_engine(bytes(blob))
+    info = engine.create_engine_inspector().get_engine_information(trt.LayerInformationFormat.JSON)
+    Path(str(engine_path) + ".layers.json").write_text(info)
     Path(str(engine_path) + ".json").write_text(json.dumps(recipe, indent=2))
     return recipe
 

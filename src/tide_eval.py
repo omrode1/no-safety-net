@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.common import COCO, VAL_ANN, ensure_val_ann
+from src.common import COCO, VAL_ANN_FULL
 from src.heads import HEADS
 
 ERRORS = ("Cls", "Loc", "Both", "Dupe", "Bkg", "Miss")
@@ -20,9 +20,13 @@ ERRORS = ("Cls", "Loc", "Both", "Dupe", "Bkg", "Miss")
 
 def subset_gt(image_ids) -> Path:
     ids = sorted(int(i) for i in image_ids)
-    out = COCO / "annotations" / f"instances_val2017_subset{len(ids)}_{abs(hash(tuple(ids))) % 10**8}.json"
+    # "_seg": built from the full annotations (2026-12-10). Older caches without the suffix may be box-only and are
+    # never reused. (hash() of a tuple of ints is not salted by PYTHONHASHSEED, so the name is stable across runs.)
+    out = COCO / "annotations" / f"instances_val2017_subset{len(ids)}_{abs(hash(tuple(ids))) % 10**8}_seg.json"
     if not out.exists():
-        d = json.loads(ensure_val_ann().read_text())
+        # From the full annotations, not the box-only copy: tidecv's COCO loader converts every annotation's
+        # 'segmentation' to a mask, even in box mode, and fails without it (NOTES 2026-12-10).
+        d = json.loads(VAL_ANN_FULL.read_text())
         keep = set(ids)
         d["images"] = [im for im in d["images"] if im["id"] in keep]
         d["annotations"] = [a for a in d["annotations"] if a["image_id"] in keep]

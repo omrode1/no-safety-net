@@ -1,0 +1,63 @@
+{
+  "precision": "int8",
+  "exec": "emu",
+  "recipe": {
+    "source": "yolo26s_rawheads_fp32.onnx",
+    "seed": 2,
+    "n_calib": 512,
+    "method": "minmax",
+    "per_channel": true,
+    "activations": "s8",
+    "weights": "s8",
+    "format": "QDQ",
+    "activation_symmetric": false,
+    "bias_quantized": true,
+    "ops": [
+      "Conv",
+      "Gemm",
+      "MatMul"
+    ],
+    "out_float": false,
+    "keep_float": null,
+    "n_nodes_kept_float": 0,
+    "sym_tensors": "^/one2one_cv[23][.].*Mul_output",
+    "n_tensors_symmetric": 18,
+    "histograms": null,
+    "hist_bins": null,
+    "percentile": null,
+    "calib_sha1": "41d38fa7459f4ce5514b5e0930ab6117a8703cc7"
+  },
+  "o2m": {
+    "AP": 0.46751188618892114,
+    "AP50": 0.6419617291018501,
+    "AP75": 0.5144601266122025,
+    "APs": 0.2563978397905294,
+    "APm": 0.5650065453454631,
+    "APl": 0.6343580309152359,
+    "AR1": 0.35337273020530624,
+    "AR10": 0.5989426042887769,
+    "AR100": 0.6512320006378016,
+    "ARs": 0.4636379535970389,
+    "ARm": 0.727050573022564,
+    "ARl": 0.8109934719687609
+  },
+  "o2o": {
+    "AP": 0.4350957069566947,
+    "AP50": 0.6167689792188525,
+    "AP75": 0.4748017751164103,
+    "APs": 0.2354986270322787,
+    "APm": 0.5293581150860923,
+    "APl": 0.5914543444211567,
+    "AR1": 0.33658783432228545,
+    "AR10": 0.5757082193144579,
+    "AR100": 0.632944064889397,
+    "ARs": 0.4384041085982599,
+    "ARm": 0.713904995926715,
+    "ARl": 0.8140833238214431
+  },
+  "images_with_no_dets": {
+    "o2m": 0,
+    "o2o": 0
+  },
+  "seconds": 65.2
+}
