@@ -22,3 +22,8 @@ queue.stdout
 *.engine
 paper/draft.pdf
 paper/draft.html
+
+# LaTeX build (paper/md2tex.py --build): main.tex is committed; the figure copy and build outputs are not
+paper/latex/figures/
+paper/latex/main.*
+!paper/latex/main.tex
