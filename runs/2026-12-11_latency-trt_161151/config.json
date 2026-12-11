@@ -1,0 +1,44 @@
+{
+  "phase": "latency-trt",
+  "size": [
+    "n",
+    "s"
+  ],
+  "rounds": 9,
+  "iters": 200,
+  "warmup": 50,
+  "tensorrt": "10.15.1.29",
+  "gpu_start": "NVIDIA GeForce RTX 3050 6GB Laptop GPU, 590.48.01, 1732 MHz, 2100 MHz, 66, 749.67 W",
+  "batch": 1,
+  "input": "1x3x640x640 fp32, GPU-resident",
+  "settings": {
+    "fp32": {
+      "mode": "fp32"
+    },
+    "fp16": {
+      "mode": "fp16"
+    },
+    "int8": {
+      "mode": "cal"
+    },
+    "headrule": {
+      "mode": "cal",
+      "keep_float": "^/(one2one_)?cv[23][.][0-9]/(one2one_)?cv[23][.][0-9][.]2/Conv$"
+    },
+    "headrule_in": {
+      "mode": "cal",
+      "keep_float": "^/(one2one_)?cv[23][.][0-9]/(one2one_)?cv[23][.][0-9][.]2/Conv$",
+      "keep_input": true
+    },
+    "headrule32": {
+      "mode": "cal",
+      "keep_float": "^/(one2one_)?cv[23][.][0-9]/(one2one_)?cv[23][.][0-9][.]2/Conv$",
+      "keep_dtype": "fp32"
+    }
+  },
+  "git": {
+    "commit": "41317d4fd3c8bd9154891ac67268cc36e88996ec",
+    "branch": "exp/trt-latency",
+    "dirty": true
+  }
+}

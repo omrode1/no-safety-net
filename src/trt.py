@@ -36,8 +36,9 @@ def _logger():
 
 
 def build_engine(onnx_path: Path, engine_path: Path, mode: str, seed: int = 0, n_calib: int = 512,
-                 keep_float: str | None = None, keep_dtype: str = "fp16", keep_input: bool = False) -> dict:
-    """mode: 'fp32' | 'qdq' (explicit, from a QDQ model) | 'cal' (implicit MinMax calibration). Returns a recipe."""
+                 keep_float: str | None = None, keep_dtype: str = "fp16", keep_input: bool | str = False) -> dict:
+    """mode: 'fp32' | 'fp16' (FP16 flag only: the usual GPU deployment baseline, used by src/latency_trt.py)
+    | 'qdq' (explicit, from a QDQ model) | 'cal' (implicit MinMax calibration). Returns a recipe."""
     import tensorrt as trt
     import torch
 
@@ -62,7 +63,10 @@ def build_engine(onnx_path: Path, engine_path: Path, mode: str, seed: int = 0, n
     config.clear_flag(trt.BuilderFlag.TF32)
     recipe = {"runtime": f"tensorrt {trt.__version__}", "mode": mode, "source": onnx_path.name,
               "gpu": torch.cuda.get_device_name(0), "tf32": False}
-    if mode == "qdq":
+    if mode == "fp16":
+        config.set_flag(trt.BuilderFlag.FP16)
+        recipe["flags"] = ["FP16"]
+    elif mode == "qdq":
         config.set_flag(trt.BuilderFlag.INT8)  # explicit Q/DQ; harmless if TensorRT infers it
     elif mode == "cal":
         names = calib_names(seed, n_calib)
@@ -111,6 +115,18 @@ def build_engine(onnx_path: Path, engine_path: Path, mode: str, seed: int = 0, n
                         if src is not None:
                             src.set_output_type(0, dtype)
                             fed.append(src.name)
+                        # keep_input="compute": also run the producing Conv+SiLU in float, not just write float output.
+                        # On the RTX 3050, TensorRT 10.15 has no kernel for one fused INT8-in/FP16-out Conv+SiLU
+                        # (YOLO26n /cv3.2/cv3.2.1/cv3.2.1.1), so the plain keep_input engine cannot be built there
+                        # (NOTES 2026-12-11). Walks back through the SiLU's Sigmoid/Mul to the Conv.
+                        hops = 0
+                        while keep_input == "compute" and src is not None and hops < 4:
+                            src.precision = dtype
+                            for j in range(src.num_outputs):
+                                src.set_output_type(j, dtype)
+                            if src.type == trt.LayerType.CONVOLUTION:
+                                break
+                            src, hops = producer.get(src.get_input(0).name), hops + 1
             if not kept:
                 raise ValueError(f"keep_float {keep_float!r} matched no TensorRT layer")
             config.set_flag(trt.BuilderFlag.OBEY_PRECISION_CONSTRAINTS)
