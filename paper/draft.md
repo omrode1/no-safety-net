@@ -82,6 +82,7 @@ logit shift of confident FP32 true positives. Table version: `runs/2026-11-30_fi
 
 ### 3.1 Headline: a deployment loss that AP hides (full val2017)
 
+<!-- caption: Headline on full val2017 (5000 images, 3 seeds, 95% bootstrap CIs): AP loss, F1 change at the FP32-tuned threshold, and objects lost, per head. -->
 | | ΔAP NMS / NMS-free | ΔF1 @ FP32 threshold, NMS / NMS-free | objects lost, NMS / NMS-free |
 |---|---|---|---|
 | YOLO26n | −2.29 / −3.96 | −0.014 [−0.017, −0.011] / −0.040 [−0.044, −0.036] | 3.5% [3.2, 3.7] / 8.4% [7.9, 8.8] |
@@ -128,6 +129,7 @@ exchanging INT8 shifts does.
 The one-to-one class branch has the coarsest INT8 steps of any head branch in both models (logit step at feature level P4: 0.78 vs 0.30 on YOLO26n,
 0.43 vs 0.19 on YOLOv10n). Re-quantizing YOLO26n with selected parts kept in FP32 (500 images, 3 seeds):
 
+<!-- caption: Where the bias comes from: YOLO26n re-quantized with selected parts kept in FP32 (500 images, 3 seeds). Confident-TP shift: median INT8 logit shift of confident FP32 true positives, NMS-free head. -->
 | YOLO26n | ΔF1 NMS / NMS-free | objects lost NMS / NMS-free | confident-TP shift, NMS-free |
 |---|---|---|---|
 | all INT8 | −0.006 / −0.031 | 2.9% / 8.1% | −0.66 |
@@ -153,6 +155,7 @@ symmetric activations (it loses 1.2–2.7 AP more than the asymmetric one, on bo
 FP16 fallback, as Ultralytics' TensorRT ≤10 exporter does, with and without its rule that keeps the 12 head output convolutions
 in FP16.
 
+<!-- caption: TensorRT 10.15 on a GTX 1650 Ti, nano models (500 images, 3 seeds): objects lost per head with (i) the study's QDQ model and (ii) TensorRT's own MinMax calibration with FP16 fallback. -->
 | objects lost, NMS / NMS-free head | YOLO26n | YOLOv10n |
 |---|---|---|
 | (i) QDQ, simulated | 5.9% / **13.2%** | 7.2% / 7.8% |
@@ -173,6 +176,7 @@ cuts the NMS-free head's extra loss to +2.3 pp, about YOLOv10n's level, though n
 
 The s models, with TensorRT's calibration (setting ii), give a different picture for YOLO26s:
 
+<!-- caption: TensorRT calibration (setting ii) on the s models (500 images, 3 seeds). The last row was run on an RTX 3050; the others on the GTX 1650 Ti. -->
 | objects lost, NMS / NMS-free [95% CI] | YOLO26s | YOLOv10s |
 |---|---|---|
 | ORT MinMax, simulated (for reference) | 2.9% / **6.5%** | 2.3% / 3.2% |
@@ -209,6 +213,7 @@ identical to the in-memory path on all 248 tensors of a test set). Through `quan
 histogram bins for 128 quantized bins) leave its search a single candidate, the full range, so it equals MinMax; we use
 TensorRT's 2048 bins instead.
 
+<!-- caption: Calibrators compared (500 images, 3 seeds unless noted): MinMax, Percentile and Entropy, and Entropy with the one-to-one class branch in FP32. -->
 | | ΔAP NMS / NMS-free | objects lost, NMS / NMS-free | duplicates per image, NMS-free (FP32 → INT8) |
 |---|---|---|---|
 | YOLO26n MinMax | −3.48 / −4.03 | 2.9% / **8.1%** | 0.30 → 0.23 |
@@ -345,6 +350,7 @@ there is no paired control. Same INT8 recipe (ORT MinMax-512, S8/S8 per-channel,
 preprocessing (plain resize to 384, ImageNet normalisation) and post-processing (sigmoid, top-300 over query × class), 500-image subset
 (`runs/2026-11-30_rfdetr-nano-subset500_134236`, `src/rfdetr_appendix.py`).
 
+<!-- caption: RF-DETR nano under the same INT8 recipe (500 images, 3 seeds). -->
 | RF-DETR nano | value |
 |---|---|
 | AP FP32 → INT8 | 49.0 → 45.3 (ΔAP −3.7) |
