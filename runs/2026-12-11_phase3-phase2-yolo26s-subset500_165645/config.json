@@ -1,0 +1,22 @@
+{
+  "phase": 3,
+  "source": "runs/2026-12-11_phase2-yolo26s-subset500_165024",
+  "bootstrap": 1000,
+  "drift_min_score": 0.1,
+  "gap_iou": 0.5,
+  "kendall_k": 100,
+  "jaccard_k": [
+    10,
+    100
+  ],
+  "threshold": "F1-optimal for FP32 on split A (even positions)",
+  "eval_split": "B (odd positions)",
+  "ece_bins": 25,
+  "match_iou": 0.5,
+  "laece_match_iou": "> 0",
+  "git": {
+    "commit": "0a103fd2d0492af831e5359e21f98c0f1d689e48",
+    "branch": "exp/trt-keepinput-compute",
+    "dirty": true
+  }
+}
