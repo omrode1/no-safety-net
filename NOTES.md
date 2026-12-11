@@ -1013,3 +1013,29 @@ Docs check (`agy` web search, 2026-12-10; spot-checked where marked):
   (YOLO26 INT8 numbers), YOLOv10 issues on one-to-one head PTQ sensitivity.
 Process: pytest on this machine needs `env -u PYTHONPATH PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` (a ROS plugin under /opt/ros
 crashes collection); 73 tests pass. Log of all runs: `trace_26s.log` (not committed).
+
+## 2026-12-11 · Side finding on ORT "real" kernels: not testable on ORT's CPU runtime
+
+Question (from 2026-12-10): does the paper recipe with Conv outputs left in float (`--no-conv-out`) still halve the loss when
+ORT runs real INT8 kernels instead of emulation? YOLO26s, 500 images, 3 seeds, `--exec real`:
+
+| (NMS / NMS-free) | objects lost | Δgap (o2o) | ΔAP |
+|---|---|---|---|
+| paper recipe (s8), emu (paper §3.5 table) | 2.9% / 6.5% | −0.052 | — |
+| paper recipe (s8), real: phase2 `_130635` / phase3 `_131348` | 2.9% / 5.7% | −0.050 | −2.64 / −2.56 |
+| s8 + no conv-out quant, emu (2026-12-10 `_144645`) | 1.9% / 3.8% | −0.031 | −1.47 / −1.27 |
+| s8 + no conv-out quant, real: phase2 `_131436` / phase3 `_132107` | 1.9% / 3.8% | −0.032 | −1.49 / −1.15 |
+
+- **The "real" run is not a real INT8 test, so this does not confirm the lead.** ORT's optimized graph (session with
+  `optimized_model_filepath`, seed 0) shows why. Paper recipe: 18 `QLinearConv` and 108 float `Conv` fed by
+  DequantizeLinear. With `--no-conv-out`: 0 integer convs, 120 `Conv` + 6 `FusedConv`, all float. ORT's CPU runtime only
+  fuses a Conv into an integer kernel when the Conv's output is quantized (QLinearConv needs an output scale), so leaving
+  Conv outputs float turns every conv back into float arithmetic on dequantized inputs, which is emulation. That is why
+  real matches emu to the reported precision.
+- **Where the lead could be tested.** The combination is asymmetric activations with Conv+SiLU fused and no pre-activation
+  quantization. TensorRT fuses but is symmetric-only (that run is the 2026-12-10 trace: 7.1% / 7.4%). ORT CPU is asymmetric
+  but does not fuse SiLU into an INT8 conv. A runtime that does both (an NPU toolchain, or OpenVINO, which already
+  mis-handled the box branch here) would be needed. Until then it stays a lead, and the paper does not mention it.
+- **Side note on the paper recipe.** ORT "real" runs only 18 of 126 convs as integer kernels on this CPU. The paper's
+  "simulated on CPU" wording is right; "real" ORT is not a stronger test for these models.
+- The `Mean of empty slice` warning in phase3 also appeared in the 2026-12-10 runs (3 times in `trace_26s.log`); harmless.
