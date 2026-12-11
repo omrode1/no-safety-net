@@ -1,0 +1,473 @@
+{
+  "configs": {
+    "fp32": {
+      "precision": "fp32",
+      "o2m": {
+        "AP": 0.48923975083636834,
+        "AP50": 0.656380793969181,
+        "AP75": 0.5316165368630058,
+        "APs": 0.2844578207906469,
+        "APm": 0.5861927792706308,
+        "APl": 0.6739767818936873,
+        "AR1": 0.3860999866087556,
+        "AR10": 0.6261923011074315,
+        "AR100": 0.6777087486718233,
+        "ARs": 0.48585001659707444,
+        "ARm": 0.751451590762895,
+        "ARl": 0.8458658045292986
+      },
+      "o2o": {
+        "AP": 0.4765199953460296,
+        "AP50": 0.6439264577188472,
+        "AP75": 0.5128749047326913,
+        "APs": 0.2747223415053989,
+        "APm": 0.5784863741596727,
+        "APl": 0.6408777813713533,
+        "AR1": 0.37017816772938017,
+        "AR10": 0.6216703206492528,
+        "AR100": 0.682271579665184,
+        "ARs": 0.48608295376691274,
+        "ARm": 0.7597021498656943,
+        "ARl": 0.8448387583810063
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 1
+      },
+      "seconds": 38.7,
+      "dAP": {
+        "o2m": 0.0,
+        "o2o": 0.0
+      }
+    },
+    "int8_minmax_n512_s8sym_ncout_s0_emu": {
+      "precision": "int8",
+      "exec": "emu",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "seed": 0,
+        "n_calib": 512,
+        "method": "minmax",
+        "per_channel": true,
+        "activations": "s8sym",
+        "weights": "s8",
+        "format": "QDQ",
+        "activation_symmetric": true,
+        "bias_quantized": false,
+        "ops": [
+          "Conv",
+          "Gemm",
+          "MatMul"
+        ],
+        "out_float": false,
+        "keep_float": null,
+        "n_nodes_kept_float": 0,
+        "sym_tensors": null,
+        "n_tensors_symmetric": 0,
+        "conv_outputs_quantized": false,
+        "histograms": null,
+        "hist_bins": null,
+        "percentile": null,
+        "calib_sha1": "2937d5a735b64f13d10f87bf2ba4e69d17d6c83e"
+      },
+      "o2m": {
+        "AP": 0.4556630284283932,
+        "AP50": 0.6265037935544443,
+        "AP75": 0.5053553298211196,
+        "APs": 0.2534106255526039,
+        "APm": 0.5529790891623931,
+        "APl": 0.6384093704229485,
+        "AR1": 0.3425967858862038,
+        "AR10": 0.6021305863226194,
+        "AR100": 0.6546776623198158,
+        "ARs": 0.4540971510045894,
+        "ARm": 0.730913621843248,
+        "ARl": 0.8050645861126529
+      },
+      "o2o": {
+        "AP": 0.4518636273666936,
+        "AP50": 0.6155789930359463,
+        "AP75": 0.49366165994390776,
+        "APs": 0.24774063768266397,
+        "APm": 0.5540124626595521,
+        "APl": 0.6146973895569815,
+        "AR1": 0.34821560423511744,
+        "AR10": 0.5893361848160938,
+        "AR100": 0.6485347438710711,
+        "ARs": 0.4509974368528666,
+        "ARm": 0.7240961514149203,
+        "ARl": 0.8162969671148492
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 0
+      },
+      "seconds": 59.4,
+      "dAP": {
+        "o2m": -0.03357672240797516,
+        "o2o": -0.024656367979336014
+      }
+    },
+    "int8_minmax_n512_s8sym_ncout_s0_trt": {
+      "precision": "int8",
+      "exec": "trt",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "seed": 0,
+        "n_calib": 512,
+        "method": "minmax",
+        "per_channel": true,
+        "activations": "s8sym",
+        "weights": "s8",
+        "format": "QDQ",
+        "activation_symmetric": true,
+        "bias_quantized": false,
+        "ops": [
+          "Conv",
+          "Gemm",
+          "MatMul"
+        ],
+        "out_float": false,
+        "keep_float": null,
+        "n_nodes_kept_float": 0,
+        "sym_tensors": null,
+        "n_tensors_symmetric": 0,
+        "conv_outputs_quantized": false,
+        "histograms": null,
+        "hist_bins": null,
+        "percentile": null,
+        "calib_sha1": "2937d5a735b64f13d10f87bf2ba4e69d17d6c83e",
+        "trt": {
+          "runtime": "tensorrt 10.15.1.29",
+          "mode": "qdq",
+          "source": "int8_minmax_n512_s8sym_ncout_s0.onnx",
+          "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+          "tf32": false
+        }
+      },
+      "o2m": {
+        "AP": 0.45581515633886566,
+        "AP50": 0.628268670487221,
+        "AP75": 0.5047873126643139,
+        "APs": 0.25784154343166443,
+        "APm": 0.551126868538575,
+        "APl": 0.6253104361130575,
+        "AR1": 0.35260951214429787,
+        "AR10": 0.6027151864563526,
+        "AR100": 0.6535089157116603,
+        "ARs": 0.4552551109559504,
+        "ARm": 0.7287911412209762,
+        "ARl": 0.8029560014453682
+      },
+      "o2o": {
+        "AP": 0.45060828689303833,
+        "AP50": 0.6157884019667798,
+        "AP75": 0.49543634958890914,
+        "APs": 0.2511869109820712,
+        "APm": 0.5487408765758347,
+        "APl": 0.6134310935274077,
+        "AR1": 0.347023825890486,
+        "AR10": 0.5889485247146722,
+        "AR100": 0.6485723259210678,
+        "ARs": 0.452632202157098,
+        "ARm": 0.7242048195784584,
+        "ARl": 0.8179318383863766
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 0
+      },
+      "seconds": 14.3,
+      "dAP": {
+        "o2m": -0.03342459449750268,
+        "o2o": -0.02591170845299129
+      }
+    },
+    "int8_minmax_n512_s8sym_ncout_s1_emu": {
+      "precision": "int8",
+      "exec": "emu",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "seed": 1,
+        "n_calib": 512,
+        "method": "minmax",
+        "per_channel": true,
+        "activations": "s8sym",
+        "weights": "s8",
+        "format": "QDQ",
+        "activation_symmetric": true,
+        "bias_quantized": false,
+        "ops": [
+          "Conv",
+          "Gemm",
+          "MatMul"
+        ],
+        "out_float": false,
+        "keep_float": null,
+        "n_nodes_kept_float": 0,
+        "sym_tensors": null,
+        "n_tensors_symmetric": 0,
+        "conv_outputs_quantized": false,
+        "histograms": null,
+        "hist_bins": null,
+        "percentile": null,
+        "calib_sha1": "0cf7cfe2d684706bc7c4f77509110527dbda4bd7"
+      },
+      "o2m": {
+        "AP": 0.46148672848539807,
+        "AP50": 0.6344444805779064,
+        "AP75": 0.5108302987048959,
+        "APs": 0.25906727915752986,
+        "APm": 0.5559180067599596,
+        "APl": 0.6425076538350957,
+        "AR1": 0.359787122949802,
+        "AR10": 0.5982700448560889,
+        "AR100": 0.6477253313200276,
+        "ARs": 0.4510268808061291,
+        "ARm": 0.7184000950566548,
+        "ARl": 0.8031120253376496
+      },
+      "o2o": {
+        "AP": 0.4498642487529494,
+        "AP50": 0.6178310923738738,
+        "AP75": 0.4926200727700949,
+        "APs": 0.24853702699973257,
+        "APm": 0.5401933350183981,
+        "APl": 0.6311032849568767,
+        "AR1": 0.34901552384977547,
+        "AR10": 0.5959705393711465,
+        "AR100": 0.6536030566677934,
+        "ARs": 0.45859488818748795,
+        "ARm": 0.7244558484141737,
+        "ARl": 0.8105251083451908
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 0
+      },
+      "seconds": 62.3,
+      "dAP": {
+        "o2m": -0.02775302235097027,
+        "o2o": -0.026655746593080232
+      }
+    },
+    "int8_minmax_n512_s8sym_ncout_s1_trt": {
+      "precision": "int8",
+      "exec": "trt",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "seed": 1,
+        "n_calib": 512,
+        "method": "minmax",
+        "per_channel": true,
+        "activations": "s8sym",
+        "weights": "s8",
+        "format": "QDQ",
+        "activation_symmetric": true,
+        "bias_quantized": false,
+        "ops": [
+          "Conv",
+          "Gemm",
+          "MatMul"
+        ],
+        "out_float": false,
+        "keep_float": null,
+        "n_nodes_kept_float": 0,
+        "sym_tensors": null,
+        "n_tensors_symmetric": 0,
+        "conv_outputs_quantized": false,
+        "histograms": null,
+        "hist_bins": null,
+        "percentile": null,
+        "calib_sha1": "0cf7cfe2d684706bc7c4f77509110527dbda4bd7",
+        "trt": {
+          "runtime": "tensorrt 10.15.1.29",
+          "mode": "qdq",
+          "source": "int8_minmax_n512_s8sym_ncout_s1.onnx",
+          "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+          "tf32": false
+        }
+      },
+      "o2m": {
+        "AP": 0.45893318748359374,
+        "AP50": 0.6332795030787108,
+        "AP75": 0.5093766594967083,
+        "APs": 0.2642806584367369,
+        "APm": 0.5494064396648759,
+        "APl": 0.638833854228668,
+        "AR1": 0.36228375198559787,
+        "AR10": 0.5992626888778825,
+        "AR100": 0.6479322311146966,
+        "ARs": 0.4546853459192789,
+        "ARm": 0.7116524872034691,
+        "ARl": 0.8052994135798316
+      },
+      "o2o": {
+        "AP": 0.44923011932024004,
+        "AP50": 0.616716793803726,
+        "AP75": 0.4926387203499125,
+        "APs": 0.243622514584478,
+        "APm": 0.5423455669138326,
+        "APl": 0.6270894316090384,
+        "AR1": 0.35051325520538695,
+        "AR10": 0.589567154706892,
+        "AR100": 0.6473422128382856,
+        "ARs": 0.45474013800315793,
+        "ARm": 0.7254927069647567,
+        "ARl": 0.8031705243320427
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 0
+      },
+      "seconds": 14.2,
+      "dAP": {
+        "o2m": -0.030306563352774596,
+        "o2o": -0.027289876025789583
+      }
+    },
+    "int8_minmax_n512_s8sym_ncout_s2_emu": {
+      "precision": "int8",
+      "exec": "emu",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "seed": 2,
+        "n_calib": 512,
+        "method": "minmax",
+        "per_channel": true,
+        "activations": "s8sym",
+        "weights": "s8",
+        "format": "QDQ",
+        "activation_symmetric": true,
+        "bias_quantized": false,
+        "ops": [
+          "Conv",
+          "Gemm",
+          "MatMul"
+        ],
+        "out_float": false,
+        "keep_float": null,
+        "n_nodes_kept_float": 0,
+        "sym_tensors": null,
+        "n_tensors_symmetric": 0,
+        "conv_outputs_quantized": false,
+        "histograms": null,
+        "hist_bins": null,
+        "percentile": null,
+        "calib_sha1": "41d38fa7459f4ce5514b5e0930ab6117a8703cc7"
+      },
+      "o2m": {
+        "AP": 0.45655025517630926,
+        "AP50": 0.6309023104266984,
+        "AP75": 0.4979524014178037,
+        "APs": 0.25571507624653095,
+        "APm": 0.5525475366444598,
+        "APl": 0.640133513106207,
+        "AR1": 0.35626419257315184,
+        "AR10": 0.5960649039831872,
+        "AR100": 0.645976600984623,
+        "ARs": 0.4461254487197959,
+        "ARm": 0.7195259134876975,
+        "ARl": 0.800707006982632
+      },
+      "o2o": {
+        "AP": 0.44833844739391654,
+        "AP50": 0.6191231838557256,
+        "AP75": 0.4887484197540024,
+        "APs": 0.23766208765306052,
+        "APm": 0.5468057681316034,
+        "APl": 0.6082445579021003,
+        "AR1": 0.3491704086972488,
+        "AR10": 0.5826614717372194,
+        "AR100": 0.643986041606593,
+        "ARs": 0.44403717123601055,
+        "ARm": 0.726596187619623,
+        "ARl": 0.7973859003687931
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 0
+      },
+      "seconds": 61.5,
+      "dAP": {
+        "o2m": -0.032689495660059076,
+        "o2o": -0.028181547952113084
+      }
+    },
+    "int8_minmax_n512_s8sym_ncout_s2_trt": {
+      "precision": "int8",
+      "exec": "trt",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "seed": 2,
+        "n_calib": 512,
+        "method": "minmax",
+        "per_channel": true,
+        "activations": "s8sym",
+        "weights": "s8",
+        "format": "QDQ",
+        "activation_symmetric": true,
+        "bias_quantized": false,
+        "ops": [
+          "Conv",
+          "Gemm",
+          "MatMul"
+        ],
+        "out_float": false,
+        "keep_float": null,
+        "n_nodes_kept_float": 0,
+        "sym_tensors": null,
+        "n_tensors_symmetric": 0,
+        "conv_outputs_quantized": false,
+        "histograms": null,
+        "hist_bins": null,
+        "percentile": null,
+        "calib_sha1": "41d38fa7459f4ce5514b5e0930ab6117a8703cc7",
+        "trt": {
+          "runtime": "tensorrt 10.15.1.29",
+          "mode": "qdq",
+          "source": "int8_minmax_n512_s8sym_ncout_s2.onnx",
+          "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+          "tf32": false
+        }
+      },
+      "o2m": {
+        "AP": 0.4541908221641024,
+        "AP50": 0.6216257660495262,
+        "AP75": 0.5035060166244014,
+        "APs": 0.2611920814713166,
+        "APm": 0.5541811304900596,
+        "APl": 0.6354033516831978,
+        "AR1": 0.3528627038905883,
+        "AR10": 0.6015386990680196,
+        "AR100": 0.6499638474696422,
+        "ARs": 0.4469051505381409,
+        "ARm": 0.7252048765884765,
+        "ARl": 0.798771596693762
+      },
+      "o2o": {
+        "AP": 0.45068288705479326,
+        "AP50": 0.6141012393659091,
+        "AP75": 0.4942987716652838,
+        "APs": 0.2502716400477274,
+        "APm": 0.5487795179397927,
+        "APl": 0.6218695013141771,
+        "AR1": 0.36303872658135283,
+        "AR10": 0.5975841236808073,
+        "AR100": 0.653351919979317,
+        "ARs": 0.4497668493134405,
+        "ARm": 0.7300035621488209,
+        "ARl": 0.8056616665515248
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 0
+      },
+      "seconds": 14.9,
+      "dAP": {
+        "o2m": -0.035048928672265944,
+        "o2o": -0.025837108291236366
+      }
+    }
+  }
+}

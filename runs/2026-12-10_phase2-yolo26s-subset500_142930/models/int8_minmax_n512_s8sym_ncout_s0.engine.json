@@ -1,0 +1,7 @@
+{
+  "runtime": "tensorrt 10.15.1.29",
+  "mode": "qdq",
+  "source": "int8_minmax_n512_s8sym_ncout_s0.onnx",
+  "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "tf32": false
+}

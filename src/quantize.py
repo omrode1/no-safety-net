@@ -137,11 +137,18 @@ def streaming_histograms(num_bins: int | None = None):
 
 
 def quantize(fp32_onnx: Path, out: Path, seed: int = 0, n_calib: int = 512, method: str = "minmax",
-             per_channel: bool = True, act: str = "s8", out_float: bool = False, keep_float: str | None = None) -> dict:
+             per_channel: bool = True, act: str = "s8", out_float: bool = False, keep_float: str | None = None,
+             sym_tensors: str | None = None, no_conv_out: bool = False) -> dict:
     """Build an INT8 QDQ model. Writes `out` and `out`.json (the full recipe). Returns the recipe.
 
     keep_float: regex on node names; matching nodes are excluded from quantization (mixed precision), e.g.
     r"^/one2one_cv3[.]" keeps the one-to-one class branch in FP32 (cls-branch experiment, NOTES 2026-11-28).
+    sym_tensors: regex on activation tensor names (node outputs and the graph input); with act='s8', matching tensors
+    get a symmetric range (zero point 0) and every other activation stays asymmetric. Used to bisect which tensors'
+    symmetric quantization, the only kind TensorRT calibration makes, damages the one-to-many head (NOTES 2026-12-10).
+    no_conv_out: do not quantize Conv outputs (ORT OpTypesToExcludeOutputQuantization=['Conv']). Conv inputs (the
+    post-SiLU activations) stay quantized and head outputs stay float, which is what TensorRT does when it fuses
+    Conv + SiLU into one INT8 kernel (engine layer report, NOTES 2026-12-10).
     """
     from onnxruntime.quantization import (CalibrationDataReader, CalibrationMethod, QuantFormat, QuantType,
                                           quantize_static)
@@ -170,6 +177,22 @@ def quantize(fp32_onnx: Path, out: Path, seed: int = 0, n_calib: int = 512, meth
         exclude = [n.name for n in onnx.load(str(pre)).graph.node if rx.search(n.name)]
         if not exclude:
             raise ValueError(f"keep_float {keep_float!r} matched no node in {pre.name}")
+    overrides: dict[str, list[dict]] = {}
+    if sym_tensors:
+        import re
+
+        import onnx
+
+        if act != "s8":
+            raise ValueError("sym_tensors needs act='s8' (an asymmetric base recipe)")
+        g = onnx.load(str(pre)).graph
+        rx = re.compile(sym_tensors)
+        weights = {i.name for i in g.initializer}  # older IR versions list initializers among the graph inputs
+        tensors = [i.name for i in g.input if i.name not in weights] + [
+            o for n in g.node if not (no_conv_out and n.op_type == "Conv") for o in n.output]  # unquantized there
+        overrides = {t: [{"symmetric": True}] for t in tensors if rx.search(t)}
+        if not overrides:
+            raise ValueError(f"sym_tensors {sym_tensors!r} matched no tensor in {pre.name}")
     target = out.with_name(out.stem + "_qout.onnx") if out_float else out
     bins = ENTROPY_BINS if method == "entropy" else None
     stream = streaming_histograms(bins) if method in ("entropy", "percentile") else contextlib.nullcontext()
@@ -183,7 +206,9 @@ def quantize(fp32_onnx: Path, out: Path, seed: int = 0, n_calib: int = 512, meth
                         # s8sym is the TensorRT-compatible recipe (NOTES 2026-12-01). TensorRT rejects (1) asymmetric
                         # activations ("Non-zero zero point is not supported") and (2) ORT's INT32-quantized biases
                         # (a DequantizeLinear on a constant). So: zero point 0 on activations, biases left in float.
-                        extra_options={"ActivationSymmetric": act == "s8sym", "QuantizeBias": act != "s8sym"})
+                        extra_options={"ActivationSymmetric": act == "s8sym", "QuantizeBias": act != "s8sym",
+                                       **({"TensorQuantOverrides": overrides} if overrides else {}),
+                                       **({"OpTypesToExcludeOutputQuantization": ["Conv"]} if no_conv_out else {})})
     if out_float:
         float_outputs(target, out)
         target.unlink()
@@ -192,6 +217,8 @@ def quantize(fp32_onnx: Path, out: Path, seed: int = 0, n_calib: int = 512, meth
               "activation_symmetric": act == "s8sym", "bias_quantized": act != "s8sym",
               "ops": ["Conv", "Gemm", "MatMul"], "out_float": out_float,
               "keep_float": keep_float, "n_nodes_kept_float": len(exclude),
+              # n_tensors_sym_matched: tensors the regex matched; ORT quantizes a subset of them
+              "sym_tensors": sym_tensors, "n_tensors_sym_matched": len(overrides), "conv_outputs_quantized": not no_conv_out,
               "histograms": "streaming, 2 passes (src.quantize.streaming_histograms)" if method != "minmax" else None,
               "hist_bins": {"entropy": ENTROPY_BINS, "percentile": 2048}.get(method),
               "percentile": 99.999 if method == "percentile" else None,

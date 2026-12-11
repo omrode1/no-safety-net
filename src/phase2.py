@@ -43,6 +43,8 @@ def int8_tag(cfg: dict, seed: int) -> str:
     pt = "_pt" if cfg.get("per_tensor", False) else ""  # older configs predate the flag
     wb = f"_w{cfg['weight_bits']}" if cfg.get("weight_bits", 8) < 8 else ""
     kf = f"_kf{cfg['kf_tag']}" if cfg.get("keep_float") else ""
+    kf += f"_sym{cfg['sym_tag']}" if cfg.get("sym_tensors") else ""
+    kf += "_ncout" if cfg.get("no_conv_out") else ""
     kf += {"ort": "", "nncf": "_nncf", "nncf-ov": "_nncfov", "trt": "_trtcal"}[cfg.get("quantizer", "ort")]
     return f"int8_{cfg['method']}_n{cfg['n_calib']}_{cfg['act']}{pt}{wb}{kf}{'_fout' if cfg['out_float'] else ''}_s{seed}"
 
@@ -108,7 +110,8 @@ def run_step(run: Path, cfg: dict, name: str) -> None:
                     wb_info = json.loads(Path(str(base) + ".json").read_text())
                 recipe = quantize(base, model, seed=seed, n_calib=cfg["n_calib"], method=cfg["method"],
                                   per_channel=not cfg.get("per_tensor", False), act=cfg["act"],
-                                  out_float=cfg["out_float"], keep_float=cfg.get("keep_float"))
+                                  out_float=cfg["out_float"], keep_float=cfg.get("keep_float"),
+                                  sym_tensors=cfg.get("sym_tensors"), no_conv_out=cfg.get("no_conv_out", False))
                 if wb_info:
                     recipe["weight_bits"] = wb_info
                     Path(str(model) + ".json").write_text(json.dumps(recipe, indent=2))
@@ -181,6 +184,9 @@ def main() -> None:
     ap.add_argument("--weight-bits", type=int, default=8, help="round weights to N<8 bits before INT8 (dose)")
     ap.add_argument("--keep-float", default=None, help="regex: nodes kept in FP32 (mixed precision)")
     ap.add_argument("--kf-tag", default=None, help="short name for --keep-float in config names, e.g. o2ocls")
+    ap.add_argument("--sym-tensors", default=None, help="regex: activation tensors made symmetric (with --act s8)")
+    ap.add_argument("--sym-tag", default=None, help="short name for --sym-tensors in config names, e.g. o2m")
+    ap.add_argument("--no-conv-out", action="store_true", help="leave Conv outputs unquantized (TensorRT-like fusion)")
     ap.add_argument("--trt-keep-dtype", default="fp16", choices=["fp16", "fp32"], help="--quantizer trt: kept layers' dtype")
     ap.add_argument("--trt-keep-input", action="store_true", help="--quantizer trt: kept layers' inputs also float")
     ap.add_argument("--no-fp16", action="store_true")
@@ -196,6 +202,14 @@ def main() -> None:
 
     if a.keep_float and not a.kf_tag:
         raise SystemExit("--keep-float needs --kf-tag (a short name used in config names)")
+    if a.sym_tensors and not a.sym_tag:
+        raise SystemExit("--sym-tensors needs --sym-tag (a short name used in config names)")
+    if a.sym_tensors and a.act != "s8":
+        raise SystemExit("--sym-tensors needs --act s8 (an asymmetric base recipe)")
+    if a.no_conv_out and a.out_float:
+        raise SystemExit("--no-conv-out already leaves head outputs float; drop --out-float")
+    if (a.sym_tensors or a.no_conv_out) and a.quantizer != "ort":
+        raise SystemExit("--sym-tensors and --no-conv-out change the ORT recipe only; they need --quantizer ort")
     if a.resume:
         run = a.resume.resolve()
         cfg = json.loads((run / "config.json").read_text())
