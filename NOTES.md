@@ -1073,3 +1073,27 @@ all-INT8 (paired, as on CPU). All engines built in this run from the same ONNX, 
 - YOLO26n weights were downloaded and exported on this machine for this run (Ultralytics' current release asset); only the
   architecture matters for latency.
 - Caveat as on CPU: the raw-heads export keeps both heads, so absolute ms are a little above a deployed model's.
+
+## 2026-12-11 · Accuracy of the RTX 3050 "inputs FP16" engine · at least as good as §3.5's, so the GPU latency is a measured trade-off
+
+Why: the latency entry above timed `keep_input="compute"` engines (the producing Conv+SiLU also FP16), because the §3.5
+engine cannot be built on this GPU. Their accuracy was unmeasured. `scripts/run_trt_keepinc.sh` (new `phase2
+--trt-keep-input compute`), 500 images, 3 seeds, TensorRT calibration (setting ii):
+
+| objects lost, NMS / NMS-free (penalty) | ΔAP NMS / NMS-free | YOLO26n | YOLO26s |
+|---|---|---|---|
+| all-INT8, RTX 3050 | n −2.30 / −4.00; s −2.99 / −2.50 | 4.7% [3.8, 5.7] / 8.9% [7.9, 10.0] (+4.2 pp) | 7.2% / 6.6% (−0.6 pp) |
+| 12 head convs + their producers FP16, RTX 3050 | n −2.24 / −3.02; s −1.88 / −1.62 | 2.5% [1.9, 3.2] / 4.6% [3.8, 5.5] (+2.1 pp) | 3.7% [3.0, 4.8] / 4.2% [3.3, 5.1] (+0.5 pp) |
+| §3.5 engine (convs + inputs FP16), GTX 1650 Ti | | 2.7% / 5.0% (+2.3 pp) | 4.1% / 4.5% |
+
+Runs: n all-INT8 phase2 `_164016` / phase3 `_164437`; n fallback `_164525` / `_164935`; s fallback `_165024` / `_165645`;
+s all-INT8 from 2026-12-10 (`_154825` / `_115819`).
+- **The fallback engine is at least as accurate as the §3.5 one** on both models (n +2.1 vs +2.3 pp; s 3.7/4.2% vs
+  4.1/4.5%), as expected from keeping more in float. So the latency entry's * column (n 1.06×, s 1.09× all-INT8; 1.29× /
+  1.64× faster than FP16) is a measured cost/accuracy pair, not only an upper bound.
+- **YOLO26n's all-INT8 baseline reproduces across GPUs**: +4.2 pp on the RTX 3050 as on the GTX 1650 Ti (5.0% / 9.2%).
+- **On YOLO26s it also repairs the NMS head** (7.2% → 3.7%, runner-up −0.090 → −0.029): the producers of the six
+  one-to-many class output convs are the post-SiLU class-branch activations that symmetric calibration damages (2026-12-10
+  trace), so running them in FP16 does what pinning the whole class branch did (3.7%, `_145919`).
+- YOLO26n weights re-downloaded on this machine are the paper's: FP32 AP identical (NMS 0.41816 to all digits; NMS-free
+  0.40350 vs 0.40349).

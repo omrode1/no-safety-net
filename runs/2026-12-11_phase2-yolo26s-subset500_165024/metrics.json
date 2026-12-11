@@ -1,0 +1,302 @@
+{
+  "configs": {
+    "fp32": {
+      "precision": "fp32",
+      "o2m": {
+        "AP": 0.48923975083636834,
+        "AP50": 0.656380793969181,
+        "AP75": 0.5316165368630058,
+        "APs": 0.2844578207906469,
+        "APm": 0.5861927792706308,
+        "APl": 0.6739767818936873,
+        "AR1": 0.3860999866087556,
+        "AR10": 0.6261923011074315,
+        "AR100": 0.6777087486718233,
+        "ARs": 0.48585001659707444,
+        "ARm": 0.751451590762895,
+        "ARl": 0.8458658045292986
+      },
+      "o2o": {
+        "AP": 0.4765199953460296,
+        "AP50": 0.6439264577188472,
+        "AP75": 0.5128749047326913,
+        "APs": 0.2747223415053989,
+        "APm": 0.5784863741596727,
+        "APl": 0.6408777813713533,
+        "AR1": 0.37017816772938017,
+        "AR10": 0.6216703206492528,
+        "AR100": 0.682271579665184,
+        "ARs": 0.48608295376691274,
+        "ARm": 0.7597021498656943,
+        "ARl": 0.8448387583810063
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 1
+      },
+      "seconds": 37.4,
+      "dAP": {
+        "o2m": 0.0,
+        "o2o": 0.0
+      }
+    },
+    "int8_minmax_n512_s8_kfheadoutinc_trtcal_s0_trt": {
+      "precision": "int8",
+      "exec": "trt",
+      "recipe": {
+        "runtime": "tensorrt 10.15.1.29",
+        "mode": "cal",
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+        "tf32": false,
+        "calibrator": "MinMax",
+        "seed": 0,
+        "n_calib": 512,
+        "flags": [
+          "INT8",
+          "FP16"
+        ],
+        "keep_float": "^/(one2one_)?cv[23][.][0-9]/(one2one_)?cv[23][.][0-9][.]2/Conv$",
+        "keep_dtype": "fp16",
+        "keep_input": "compute",
+        "kept_layers": [
+          "/cv2.0/cv2.0.2/Conv",
+          "/cv2.1/cv2.1.2/Conv",
+          "/cv2.2/cv2.2.2/Conv",
+          "/cv3.0/cv3.0.2/Conv",
+          "/cv3.1/cv3.1.2/Conv",
+          "/cv3.2/cv3.2.2/Conv",
+          "/one2one_cv2.0/one2one_cv2.0.2/Conv",
+          "/one2one_cv2.1/one2one_cv2.1.2/Conv",
+          "/one2one_cv2.2/one2one_cv2.2.2/Conv",
+          "/one2one_cv3.0/one2one_cv3.0.2/Conv",
+          "/one2one_cv3.1/one2one_cv3.1.2/Conv",
+          "/one2one_cv3.2/one2one_cv3.2.2/Conv"
+        ],
+        "input_producers_kept": [
+          "/cv2.0/cv2.0.1/act/Mul",
+          "/cv2.1/cv2.1.1/act/Mul",
+          "/cv2.2/cv2.2.1/act/Mul",
+          "/cv3.0/cv3.0.1/cv3.0.1.1/act/Mul",
+          "/cv3.1/cv3.1.1/cv3.1.1.1/act/Mul",
+          "/cv3.2/cv3.2.1/cv3.2.1.1/act/Mul",
+          "/one2one_cv2.0/one2one_cv2.0.1/act/Mul",
+          "/one2one_cv2.1/one2one_cv2.1.1/act/Mul",
+          "/one2one_cv2.2/one2one_cv2.2.1/act/Mul",
+          "/one2one_cv3.0/one2one_cv3.0.1/one2one_cv3.0.1.1/act/Mul",
+          "/one2one_cv3.1/one2one_cv3.1.1/one2one_cv3.1.1.1/act/Mul",
+          "/one2one_cv3.2/one2one_cv3.2.1/one2one_cv3.2.1.1/act/Mul"
+        ]
+      },
+      "o2m": {
+        "AP": 0.46791470144219116,
+        "AP50": 0.6308614654402425,
+        "AP75": 0.5083702837641985,
+        "APs": 0.2605767633792705,
+        "APm": 0.5698116971865623,
+        "APl": 0.6460013081427703,
+        "AR1": 0.3602203068334361,
+        "AR10": 0.609883673736449,
+        "AR100": 0.6620862589823951,
+        "ARs": 0.4543039509500034,
+        "ARm": 0.7371718145991445,
+        "ARl": 0.8342572060920923
+      },
+      "o2o": {
+        "AP": 0.45681214852786406,
+        "AP50": 0.6159512520352853,
+        "AP75": 0.4941336931553914,
+        "APs": 0.2566153469865981,
+        "APm": 0.5513636433609285,
+        "APl": 0.6205155205738508,
+        "AR1": 0.3525214586992043,
+        "AR10": 0.6033777658032328,
+        "AR100": 0.6611321482662902,
+        "ARs": 0.45531696520437337,
+        "ARm": 0.7345062342702698,
+        "ARl": 0.8236557922955041
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 0
+      },
+      "seconds": 13.5,
+      "dAP": {
+        "o2m": -0.021325049394177176,
+        "o2o": -0.019707846818165564
+      }
+    },
+    "int8_minmax_n512_s8_kfheadoutinc_trtcal_s1_trt": {
+      "precision": "int8",
+      "exec": "trt",
+      "recipe": {
+        "runtime": "tensorrt 10.15.1.29",
+        "mode": "cal",
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+        "tf32": false,
+        "calibrator": "MinMax",
+        "seed": 1,
+        "n_calib": 512,
+        "flags": [
+          "INT8",
+          "FP16"
+        ],
+        "keep_float": "^/(one2one_)?cv[23][.][0-9]/(one2one_)?cv[23][.][0-9][.]2/Conv$",
+        "keep_dtype": "fp16",
+        "keep_input": "compute",
+        "kept_layers": [
+          "/cv2.0/cv2.0.2/Conv",
+          "/cv2.1/cv2.1.2/Conv",
+          "/cv2.2/cv2.2.2/Conv",
+          "/cv3.0/cv3.0.2/Conv",
+          "/cv3.1/cv3.1.2/Conv",
+          "/cv3.2/cv3.2.2/Conv",
+          "/one2one_cv2.0/one2one_cv2.0.2/Conv",
+          "/one2one_cv2.1/one2one_cv2.1.2/Conv",
+          "/one2one_cv2.2/one2one_cv2.2.2/Conv",
+          "/one2one_cv3.0/one2one_cv3.0.2/Conv",
+          "/one2one_cv3.1/one2one_cv3.1.2/Conv",
+          "/one2one_cv3.2/one2one_cv3.2.2/Conv"
+        ],
+        "input_producers_kept": [
+          "/cv2.0/cv2.0.1/act/Mul",
+          "/cv2.1/cv2.1.1/act/Mul",
+          "/cv2.2/cv2.2.1/act/Mul",
+          "/cv3.0/cv3.0.1/cv3.0.1.1/act/Mul",
+          "/cv3.1/cv3.1.1/cv3.1.1.1/act/Mul",
+          "/cv3.2/cv3.2.1/cv3.2.1.1/act/Mul",
+          "/one2one_cv2.0/one2one_cv2.0.1/act/Mul",
+          "/one2one_cv2.1/one2one_cv2.1.1/act/Mul",
+          "/one2one_cv2.2/one2one_cv2.2.1/act/Mul",
+          "/one2one_cv3.0/one2one_cv3.0.1/one2one_cv3.0.1.1/act/Mul",
+          "/one2one_cv3.1/one2one_cv3.1.1/one2one_cv3.1.1.1/act/Mul",
+          "/one2one_cv3.2/one2one_cv3.2.1/one2one_cv3.2.1.1/act/Mul"
+        ]
+      },
+      "o2m": {
+        "AP": 0.4705778934322099,
+        "AP50": 0.6351650840914387,
+        "AP75": 0.513186860361353,
+        "APs": 0.2727594416861003,
+        "APm": 0.5646558028593909,
+        "APl": 0.657039935575769,
+        "AR1": 0.3743748786191827,
+        "AR10": 0.6145565157497302,
+        "AR100": 0.6652888302326824,
+        "ARs": 0.4585871901167503,
+        "ARm": 0.7465062297466922,
+        "ARl": 0.8223658200660076
+      },
+      "o2o": {
+        "AP": 0.456421531400429,
+        "AP50": 0.618427610417712,
+        "AP75": 0.48905930416506965,
+        "APs": 0.25339826078108485,
+        "APm": 0.5473721034367716,
+        "APl": 0.6291282312583211,
+        "AR1": 0.3580495210210601,
+        "AR10": 0.6065795870258952,
+        "AR100": 0.6656010463937848,
+        "ARs": 0.45923992659759055,
+        "ARm": 0.7406337279609967,
+        "ARl": 0.8202142555261723
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 0
+      },
+      "seconds": 13.4,
+      "dAP": {
+        "o2m": -0.018661857404158433,
+        "o2o": -0.02009846394560061
+      }
+    },
+    "int8_minmax_n512_s8_kfheadoutinc_trtcal_s2_trt": {
+      "precision": "int8",
+      "exec": "trt",
+      "recipe": {
+        "runtime": "tensorrt 10.15.1.29",
+        "mode": "cal",
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+        "tf32": false,
+        "calibrator": "MinMax",
+        "seed": 2,
+        "n_calib": 512,
+        "flags": [
+          "INT8",
+          "FP16"
+        ],
+        "keep_float": "^/(one2one_)?cv[23][.][0-9]/(one2one_)?cv[23][.][0-9][.]2/Conv$",
+        "keep_dtype": "fp16",
+        "keep_input": "compute",
+        "kept_layers": [
+          "/cv2.0/cv2.0.2/Conv",
+          "/cv2.1/cv2.1.2/Conv",
+          "/cv2.2/cv2.2.2/Conv",
+          "/cv3.0/cv3.0.2/Conv",
+          "/cv3.1/cv3.1.2/Conv",
+          "/cv3.2/cv3.2.2/Conv",
+          "/one2one_cv2.0/one2one_cv2.0.2/Conv",
+          "/one2one_cv2.1/one2one_cv2.1.2/Conv",
+          "/one2one_cv2.2/one2one_cv2.2.2/Conv",
+          "/one2one_cv3.0/one2one_cv3.0.2/Conv",
+          "/one2one_cv3.1/one2one_cv3.1.2/Conv",
+          "/one2one_cv3.2/one2one_cv3.2.2/Conv"
+        ],
+        "input_producers_kept": [
+          "/cv2.0/cv2.0.1/act/Mul",
+          "/cv2.1/cv2.1.1/act/Mul",
+          "/cv2.2/cv2.2.1/act/Mul",
+          "/cv3.0/cv3.0.1/cv3.0.1.1/act/Mul",
+          "/cv3.1/cv3.1.1/cv3.1.1.1/act/Mul",
+          "/cv3.2/cv3.2.1/cv3.2.1.1/act/Mul",
+          "/one2one_cv2.0/one2one_cv2.0.1/act/Mul",
+          "/one2one_cv2.1/one2one_cv2.1.1/act/Mul",
+          "/one2one_cv2.2/one2one_cv2.2.1/act/Mul",
+          "/one2one_cv3.0/one2one_cv3.0.1/one2one_cv3.0.1.1/act/Mul",
+          "/one2one_cv3.1/one2one_cv3.1.1/one2one_cv3.1.1.1/act/Mul",
+          "/one2one_cv3.2/one2one_cv3.2.1/one2one_cv3.2.1.1/act/Mul"
+        ]
+      },
+      "o2m": {
+        "AP": 0.4727990636816919,
+        "AP50": 0.6381267814459167,
+        "AP75": 0.5168667042184273,
+        "APs": 0.27199807163563555,
+        "APm": 0.5738001903517148,
+        "APl": 0.6517414745512833,
+        "AR1": 0.36517325388091876,
+        "AR10": 0.6070213504508107,
+        "AR100": 0.6547152194919829,
+        "ARs": 0.44172932007527616,
+        "ARm": 0.7385922163460046,
+        "ARl": 0.8244461681081153
+      },
+      "o2o": {
+        "AP": 0.46764397899758153,
+        "AP50": 0.6342608534702087,
+        "AP75": 0.5010479457083683,
+        "APs": 0.25909848109297207,
+        "APm": 0.5651902962656641,
+        "APl": 0.6231070096780075,
+        "AR1": 0.3590899248927076,
+        "AR10": 0.6028390943199469,
+        "AR100": 0.6586564481093717,
+        "ARs": 0.44798769821381196,
+        "ARm": 0.7286905765990066,
+        "ARl": 0.8282226017169394
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 0
+      },
+      "seconds": 13.0,
+      "dAP": {
+        "o2m": -0.016440687154676448,
+        "o2o": -0.00887601634844809
+      }
+    }
+  }
+}

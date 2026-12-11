@@ -1,0 +1,82 @@
+{
+  "precision": "int8",
+  "exec": "trt",
+  "recipe": {
+    "runtime": "tensorrt 10.15.1.29",
+    "mode": "cal",
+    "source": "yolo26n_rawheads_fp32.onnx",
+    "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+    "tf32": false,
+    "calibrator": "MinMax",
+    "seed": 2,
+    "n_calib": 512,
+    "flags": [
+      "INT8",
+      "FP16"
+    ],
+    "keep_float": "^/(one2one_)?cv[23][.][0-9]/(one2one_)?cv[23][.][0-9][.]2/Conv$",
+    "keep_dtype": "fp16",
+    "keep_input": "compute",
+    "kept_layers": [
+      "/cv2.0/cv2.0.2/Conv",
+      "/cv2.1/cv2.1.2/Conv",
+      "/cv2.2/cv2.2.2/Conv",
+      "/cv3.0/cv3.0.2/Conv",
+      "/cv3.1/cv3.1.2/Conv",
+      "/cv3.2/cv3.2.2/Conv",
+      "/one2one_cv2.0/one2one_cv2.0.2/Conv",
+      "/one2one_cv2.1/one2one_cv2.1.2/Conv",
+      "/one2one_cv2.2/one2one_cv2.2.2/Conv",
+      "/one2one_cv3.0/one2one_cv3.0.2/Conv",
+      "/one2one_cv3.1/one2one_cv3.1.2/Conv",
+      "/one2one_cv3.2/one2one_cv3.2.2/Conv"
+    ],
+    "input_producers_kept": [
+      "/cv2.0/cv2.0.1/act/Mul",
+      "/cv2.1/cv2.1.1/act/Mul",
+      "/cv2.2/cv2.2.1/act/Mul",
+      "/cv3.0/cv3.0.1/cv3.0.1.1/act/Mul",
+      "/cv3.1/cv3.1.1/cv3.1.1.1/act/Mul",
+      "/cv3.2/cv3.2.1/cv3.2.1.1/act/Mul",
+      "/one2one_cv2.0/one2one_cv2.0.1/act/Mul",
+      "/one2one_cv2.1/one2one_cv2.1.1/act/Mul",
+      "/one2one_cv2.2/one2one_cv2.2.1/act/Mul",
+      "/one2one_cv3.0/one2one_cv3.0.1/one2one_cv3.0.1.1/act/Mul",
+      "/one2one_cv3.1/one2one_cv3.1.1/one2one_cv3.1.1.1/act/Mul",
+      "/one2one_cv3.2/one2one_cv3.2.1/one2one_cv3.2.1.1/act/Mul"
+    ]
+  },
+  "o2m": {
+    "AP": 0.391355051265561,
+    "AP50": 0.5427001087176929,
+    "AP75": 0.4219638568736138,
+    "APs": 0.19636802278011176,
+    "APm": 0.4667062583688067,
+    "APl": 0.596559018529925,
+    "AR1": 0.3302547746378146,
+    "AR10": 0.5448971961393368,
+    "AR100": 0.6009347496099322,
+    "ARs": 0.3605672919494838,
+    "ARm": 0.6795096323703969,
+    "ARl": 0.7868703159725386
+  },
+  "o2o": {
+    "AP": 0.375152673487224,
+    "AP50": 0.5253360998621,
+    "AP75": 0.40171691100571716,
+    "APs": 0.1850809826655454,
+    "APm": 0.44443986071078495,
+    "APl": 0.5513215763188279,
+    "AR1": 0.31446520404579315,
+    "AR10": 0.5364319182054441,
+    "AR100": 0.5985967076228902,
+    "ARs": 0.37715068823223213,
+    "ARm": 0.6806553286968019,
+    "ARl": 0.7632413867351514
+  },
+  "images_with_no_dets": {
+    "o2m": 0,
+    "o2o": 1
+  },
+  "seconds": 12.6
+}
