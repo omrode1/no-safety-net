@@ -1039,3 +1039,37 @@ ORT runs real INT8 kernels instead of emulation? YOLO26s, 500 images, 3 seeds, `
 - **Side note on the paper recipe.** ORT "real" runs only 18 of 126 convs as integer kernels on this CPU. The paper's
   "simulated on CPU" wording is right; "real" ORT is not a stronger test for these models.
 - The `Mean of empty slice` warning in phase3 also appeared in the 2026-12-10 runs (3 times in `trace_26s.log`); harmless.
+
+## 2026-12-11 · TensorRT latency of the fixes · INT8 is 1.4–1.8× faster than FP16; the head fixes cost 4–9% of that
+
+Why: the only latency numbers (2026-12-01) came from a CPU without VNNI, where INT8 is slower than FP32, so "the fix costs
+little" partly reflected INT8 buying nothing there. The RTX 3050 has INT8 tensor cores, and FP16 is the realistic alternative.
+
+`src/latency_trt.py`, run `runs/2026-12-11_latency-trt_161151`: TensorRT 10.15, RTX 3050 Laptop, batch 1, 640×640, engine
+time with GPU-resident input/outputs (CUDA events per run), 9 interleaved rounds × 200 runs; headline is the per-round ratio to
+all-INT8 (paired, as on CPU). All engines built in this run from the same ONNX, seed-0 calibration (512 images), TF32 off.
+
+| ms (vs all-INT8) | FP32 | FP16 | all-INT8 | + 12 head convs FP16 (Ultralytics rule) | + their inputs FP16 * | + 12 convs FP32 |
+|---|---|---|---|---|---|---|
+| YOLO26n | 5.11 | 2.18 (1.37) | 1.59 | 1.66 (1.04) | 1.69 (1.06) | 1.76 (1.11) |
+| YOLO26s | 12.25 | 4.21 (1.78) | 2.36 | 2.50 (1.06) | 2.57 (1.09) | 2.68 (1.13) |
+
+- **INT8 pays off here.** All-INT8 is 1.37× (n) / 1.78× (s) faster than FP16. Every fix keeps INT8 well ahead of FP16: the
+  fix that removes most of the penalty on TensorRT (\*) still runs 1.29× / 1.64× faster than FP16.
+- **The fixes cost 4–13%, more than their arithmetic.** The 12 convs are ≤4.1% (n) / ≤1.7% (s) of a one-to-one model's conv
+  MACs (2026-12-01 `macs.json`), but each float island adds INT8↔FP16 conversions: reformatting layers in the engine go from
+  23 → 51 (n) and 5 → 29 (s) with the Ultralytics rule (`*.engine.layers.json`). On a GPU the boundary, not the float math,
+  is the cost. FP32 constraints cost about twice the FP16 ones.
+- **\* Caveat: the "inputs FP16" engine is not exactly the accuracy-tested one.** TensorRT 10.15 on the RTX 3050 has no
+  kernel for a fused Conv+SiLU with INT8 input and forced FP16 output (YOLO26n `/cv3.2/cv3.2.1/cv3.2.1.1`, YOLO26s
+  `/cv2.2/cv2.2.1`; a larger workspace did not help). The GTX 1650 Ti (§3.5) built it. New `keep_input="compute"` in
+  `src/trt.py` also runs those producing convs in FP16, which keeps more in float than the §3.5 engine, so its cost is an
+  upper bound; its accuracy is not measured (expected no worse, since only more stays float).
+- Clock drift: the first round ran FP32/FP16 at a higher boost clock (n FP32 3.9 vs 5.1 ms later), which the per-round
+  ratios absorb (their min); INT8 engines were stable to ±1% across rounds. `gpu_start`'s power reading (749 W) is an
+  nvidia-smi glitch at startup.
+- Aborted run `runs/2026-12-11_latency-trt_155757`: stopped at the YOLO26n "inputs FP16" build failure that led to the fallback.
+  No timings.
+- YOLO26n weights were downloaded and exported on this machine for this run (Ultralytics' current release asset); only the
+  architecture matters for latency.
+- Caveat as on CPU: the raw-heads export keeps both heads, so absolute ms are a little above a deployed model's.
