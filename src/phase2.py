@@ -188,7 +188,9 @@ def main() -> None:
     ap.add_argument("--sym-tag", default=None, help="short name for --sym-tensors in config names, e.g. o2m")
     ap.add_argument("--no-conv-out", action="store_true", help="leave Conv outputs unquantized (TensorRT-like fusion)")
     ap.add_argument("--trt-keep-dtype", default="fp16", choices=["fp16", "fp32"], help="--quantizer trt: kept layers' dtype")
-    ap.add_argument("--trt-keep-input", action="store_true", help="--quantizer trt: kept layers' inputs also float")
+    ap.add_argument("--trt-keep-input", nargs="?", const=True, default=False, choices=[True, "compute"],
+                    help="--quantizer trt: kept layers' inputs also float; 'compute' also runs the producing Conv+SiLU "
+                         "in float (needed where TensorRT has no INT8-in/FP16-out kernel, NOTES 2026-12-11)")
     ap.add_argument("--no-fp16", action="store_true")
     ap.add_argument("--k", type=int, default=300)
     ap.add_argument("--resume", type=Path, help="continue an existing run dir (its config wins)")
