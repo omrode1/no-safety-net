@@ -3,12 +3,13 @@
 Why this route: no LaTeX or pandoc on the laptop. Python-Markdown turns the draft into one HTML page (tables, figure
 inlined as base64 so the page is self-contained), and Microsoft Edge in headless mode prints it to PDF with A4 margins.
 
-Usage: python paper/build_pdf.py   (needs `pip install markdown` and Microsoft Edge)
+Usage: python paper/build_pdf.py   (needs `pip install markdown` and Edge, Chrome or Chromium)
 """
 from __future__ import annotations
 
 import base64
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -49,9 +50,11 @@ def main() -> None:
     html = PAPER / "draft.html"
     html.write_text(f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title>"
                     f"<style>{CSS}</style></head><body>{body}</body></html>", encoding="utf-8")
-    edge = next((e for e in EDGE if e.exists()), None)
+    # Edge on the Windows laptop; on Linux any Chromium-family browser has the same headless print flags.
+    edge = next((e for e in EDGE if e.exists()), None) or next(
+        (Path(w) for b in ("microsoft-edge", "google-chrome", "chromium", "chromium-browser") if (w := shutil.which(b))), None)
     if edge is None:
-        raise SystemExit("Microsoft Edge not found; open paper/draft.html in a browser and print to PDF")
+        raise SystemExit("No Edge/Chrome/Chromium found; open paper/draft.html in a browser and print to PDF")
     pdf = PAPER / "draft.pdf"
     subprocess.run([str(edge), "--headless", "--disable-gpu", "--no-pdf-header-footer",
                     f"--print-to-pdf={pdf}", html.as_uri()], check=True, timeout=120)
