@@ -26,11 +26,11 @@
 \begin{center}
 {\LARGE\bfseries INT8 Quantization Hits the One-to-One Head: A Paired Study of NMS-Free Detectors\par}\vspace{8pt}
 {\large \textbf{Om Rode} · Independent Researcher\par}\vspace{3pt}
-{\footnotesize \emph{Draft v1.0-rc2, 2026-12-11. Numbers link to run directories in github.com/omrode1/no-safety-net.}\par}
+{\footnotesize \emph{Draft v1.0-rc3, 2026-12-14. Numbers link to run directories in github.com/omrode1/no-safety-net.}\par}
 \end{center}
 \begin{quote}\small
 \begin{center}\textbf{Abstract}\end{center}\vspace{-4pt}
-End-to-end detectors such as YOLOv10 and YOLO26 replace non-maximum suppression (NMS) with a one-to-one head that must keep each object's top prediction above its neighbours. Their checkpoints also carry the one-to-many head used in training, which gives a paired control: one backbone, quantized once, feeding both heads. We use it to measure how INT8 post-training quantization (PTQ) affects the NMS-free head, on COCO val2017, for YOLO26 and YOLOv10 at nano and small size, with three calibration seeds. INT8 lowers the one-to-one head's class logits 3.5–8× more than the one-to-many head's, under two PTQ algorithms (ONNX Runtime MinMax, NNCF), while box geometry is damaged equally. AP largely hides the cost: at a confidence threshold tuned on FP32, YOLO26n's NMS-free head loses 8.4\% of the objects FP32 found, against 3.5\% for the NMS head, for an AP loss only 1.7× larger (YOLO26s: 6.7\% vs 2.8\%; YOLOv10 about a third as much). The bias builds up in the one-to-one class branch's convolutions, upstream of the Sigmoid; keeping those 15 of 126 convolutions in FP32 removes it. Under Entropy calibration the same branch fails differently, letting duplicate detections through (up to +2 per image), and the same fix stops that on all four models. On a GPU with TensorRT the penalty persists for YOLO26n and YOLOv10 but not as a gap between heads on YOLO26s, where TensorRT's symmetric calibration damages the NMS head's class branch; keeping that branch in FP16 restores the penalty there too.
+End-to-end detectors such as YOLOv10 and YOLO26 replace non-maximum suppression (NMS) with a one-to-one head that must keep each object's top prediction above its neighbours. Their checkpoints also carry the one-to-many head used in training, which gives a paired control: one backbone, quantized once, feeding both heads. We use it to measure how INT8 post-training quantization (PTQ) affects the NMS-free head, on COCO val2017, for YOLO26 and YOLOv10 at nano and small size, with three calibration seeds. INT8 lowers the one-to-one head's class logits 3.5–8× more than the one-to-many head's, under two PTQ algorithms (ONNX Runtime MinMax, NNCF), while box geometry is damaged equally. AP largely hides the cost: at a confidence threshold tuned on FP32, YOLO26n's NMS-free head loses 8.4\% of the objects FP32 found, against 3.5\% for the NMS head, for an AP loss only 1.7× larger (YOLO26s: 6.7\% vs 2.8\%; YOLOv10 about a third as much). The bias builds up in the one-to-one class branch's convolutions, upstream of the Sigmoid; keeping those 15 of 126 convolutions in FP32 removes it. Under Entropy calibration the same branch fails differently, letting duplicate detections through (up to +2 per image), and the same fix stops that on all four models. On a GPU with TensorRT the penalty persists for YOLO26n and YOLOv10 but not as a gap between heads on YOLO26s, where TensorRT's symmetric calibration damages the NMS head's class branch; keeping that branch in FP16 restores the penalty there too. On an RTX 3050 the head fix that works under TensorRT costs 6–9\% of INT8 latency and keeps INT8 1.3–1.6× faster than FP16.
 
 \end{quote}\vspace{8pt}
 \end{@twocolumnfalse}
@@ -216,15 +216,31 @@ The s models repeat this. On YOLOv10s, Entropy leaks +1.19 duplicates per image 
 \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
 \item \textbf{Mixed precision for one branch.} Keeping the one-to-one class branch (15 of 126 convolutions in YOLO26n) in FP32 removes the penalty on full val (objects lost 3.4\% vs 3.5\% for the NMS head; ΔAP −2.02, now better than the NMS head's −2.29) and on YOLO26s full val (extra loss +4.0 → +0.8 pp; ΔAP −2.07 vs the NMS head's −2.48). Under Entropy calibration it also stops the duplicate leak on all four models (§3.6).
 \item \textbf{Keep the head's output convolutions in float.} Three convolutions on YOLO26n (or all twelve, matching Ultralytics' TensorRT rule) remove about three quarters of the extra object loss (75–79\%, §3.4). They are 2.0\% of a one-to-one YOLO26n's multiply-accumulates and 0.8\% of YOLO26s's, so the speed cost is bounded by compute share plus a Q/DQ boundary per conv. Ultralytics' ONNX INT8 export now keeps them in float (ultralytics\#27450 by this paper's author, merged 2026-11-30). Ultralytics' own full-val measurement of that change: INT8 mAP50-95 +0.4 to +1.3 across YOLO26 n–x, and with the end-to-end head (\texttt{nms=False}), YOLO26n INT8 detections above 0.25 rise from 17,950 to 21,595 (FP32: 22,997). On TensorRT the fix works in FP32 inside the QDQ graph, but not as Ultralytics' FP16 layer constraint, because TensorRT still feeds those convs INT8 inputs; pinning the inputs to FP16 makes it work (§3.5).
-\end{enumerate}
-
-\textbf{Cost on CPU.} On our laptop CPU (Ryzen 5 4600H, ORT 1.32, real integer kernels, 1 and 4 threads), fixes 1 and 2 change latency by −7\% to +3\% relative to all-INT8 (three float convs: −2.5\% to +2.3\%; whole branch in FP32: −7\% to −2\%, faster because INT8 is slow here). The baseline caveat matters more: on this CPU, which has no VNNI, INT8 is slower than FP32 everywhere (S8 activations, as in the study: 1.7–2.4× slower; U8 activations, ORT's fast path: 1.3–1.7×). So this CPU bounds the cost of the fixes from above only weakly; on hardware where INT8 is fast, the bound is the compute share above.
-
-\begin{enumerate}
-\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-\setcounter{enumi}{2}
 \item \textbf{Label-free score alignment.} Run FP32 and INT8 on unlabeled images, pair their detections by anchor and class, and fit a monotone (isotonic) map from INT8 to FP32 scores; then reuse the FP32 threshold. This recovers about half of YOLO26n's F1 loss (−0.031 → −0.015; per-tensor −0.060 → −0.031), as much as re-tuning the threshold with labels. Per-class maps overfit.
 \end{enumerate}
+
+\textbf{Cost on a GPU.} Fixes 1 and 2 only make sense if INT8 is worth keeping, so we timed them where it is: TensorRT 10.15 on an RTX 3050 Laptop GPU (INT8 tensor cores), batch 1, 640×640, inputs and outputs resident on the GPU, CUDA-event timing over 9 interleaved rounds of 200 runs. Each fix is reported as the per-round ratio to all-INT8, paired as on CPU; all engines come from the same ONNX model and seed-0 calibration (\texttt{runs/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}11\_\allowbreak{}latency-\allowbreak{}trt\_\allowbreak{}161151}).
+
+\begin{table*}[!tb]
+\centering\small
+\caption{TensorRT 10.15 latency on an RTX 3050 Laptop GPU (batch 1, 640×640, median ms; in parentheses, the ratio to all-INT8). Head-fix rows follow §3.5 setting (ii).}
+\begin{tabularx}{\textwidth}{>{\hsize=2.000\hsize\raggedright\arraybackslash}X>{\hsize=0.480\hsize\raggedright\arraybackslash}X>{\hsize=0.520\hsize\raggedright\arraybackslash}X}
+\toprule
+\textbf{ms (× all-INT8)} & \textbf{YOLO26n} & \textbf{YOLO26s} \\
+\midrule
+FP32 & 5.11 (3.22×) & 12.25 (5.16×) \\
+FP16 & 2.18 (1.37×) & 4.21 (1.78×) \\
+all-INT8 & 1.59 & 2.36 \\
++ 12 head output convs in FP16 (Ultralytics' rule) & 1.66 (1.04×) & 2.50 (1.06×) \\
++ 12 head output convs and their inputs in FP16 † & 1.69 (1.06×) & 2.57 (1.09×) \\
++ 12 head output convs in FP32 & 1.76 (1.11×) & 2.68 (1.13×) \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+INT8 is 1.37× (n) and 1.78× (s) faster than FP16 here, and every fix keeps most of that: the variant that works on TensorRT (†) costs 6–9\% over all-INT8 and still runs 1.29× / 1.64× faster than FP16. The fixes cost more than their arithmetic (the 12 convs are at most 4.1\% of the MACs): each float island adds INT8↔FP16 conversions, and the engine's reformatting layers go from 23 to 51 (n) and from 5 to 29 (s) under Ultralytics' rule. On a GPU the precision boundary, not the float math, is the cost; FP32 islands cost about twice FP16 ones. † On this GPU TensorRT has no kernel for a fused Conv+SiLU with INT8 input and forced FP16 output, so the convolutions producing those inputs also run in FP16. That keeps more in float than the §3.5 engine, and it is at least as accurate (500 images, 3 seeds): objects lost 2.5\% / 4.6\% on YOLO26n (penalty +2.1 pp, all-INT8 +4.2 pp on this GPU) and 3.7\% / 4.2\% on YOLO26s (all-INT8 7.2\% / 6.6\%), so the row is a measured cost/accuracy pair (\texttt{runs/\allowbreak{}2026-\allowbreak{}12-\allowbreak{}11\_\allowbreak{}phase3-\allowbreak{}phase2-\allowbreak{}yolo26n-\allowbreak{}subset500\_\allowbreak{}164935}, \texttt{…yolo26s-\allowbreak{}subset500\_\allowbreak{}165645}).
+
+\textbf{Cost on CPU.} On our laptop CPU (Ryzen 5 4600H, ORT 1.32, real integer kernels, 1 and 4 threads), fixes 1 and 2 change latency by −7\% to +3\% relative to all-INT8 (three float convs: −2.5\% to +2.3\%; whole branch in FP32: −7\% to −2\%, faster because INT8 is slow here). This CPU has no VNNI, and INT8 is slower than FP32 on it everywhere (S8 activations, as in the study: 1.7–2.4× slower; U8 activations, ORT's fast path: 1.3–1.7×), so it bounds the cost of the fixes only weakly; the GPU numbers above are the relevant ones.
 
 \section*{5. Limitations}
 
@@ -234,7 +250,7 @@ The s models repeat this. On YOLOv10s, Entropy leaks +1.19 duplicates per image 
 \item Percentile and Entropy calibration (§3.6) were run on the 500-image subset only (Percentile on nano only; YOLO26s Entropy without the fix on one seed), and the fixes of §4 were tested under MinMax only, except the class-branch fix, also tested under Entropy.
 \item Mechanism analyses use a 500-image subset; the subset under-resolved YOLOv10n's small penalty, which full val revealed.
 \item OpenVINO's INT8 runtime damaged the one-to-many \emph{box} branch (YOLO26n NMS head −13.5 AP), so it could not be used for the head comparison. Its ONNX frontend also mis-executed NNCF's QDQ model (AP ≈ 0). Both are recorded as toolchain effects.
-\item INT8 is simulated on CPU except §3.5 (TensorRT, two consumer GPUs, nano and s models, 500 images). NPUs untested. Latency was measured only on one non-VNNI laptop CPU, where INT8 is slower than FP32.
+\item INT8 is simulated on CPU except §3.5 (TensorRT, two consumer GPUs, nano and s models, 500 images). NPUs untested. Latency was measured at batch 1 on one consumer GPU (RTX 3050, TensorRT) and one non-VNNI laptop CPU; the raw-heads export keeps both heads, so absolute times are slightly above a deployed model's.
 \item Our end-to-end export uses the one-to-one head directly. Ultralytics' default export (\texttt{nms=None}) did not show the score shift in their measurement, so the penalty concerns end-to-end (NMS-free) deployment specifically.
 \end{itemize}
 
@@ -252,7 +268,7 @@ The s models repeat this. On YOLOv10s, Entropy leaks +1.19 duplicates per image 
 
 \section*{7. Reproducibility}
 
-Code and run metadata: this repository. Every number cites a \texttt{runs/\allowbreak{}} directory; milestone tags pin the code (\texttt{full-\allowbreak{}val}, \texttt{cls-\allowbreak{}branch}, \texttt{margin-\allowbreak{}analysis}, \texttt{toolchains}, \texttt{cls-\allowbreak{}branch-\allowbreak{}s}, \texttt{out-\allowbreak{}float}, \texttt{headline-\allowbreak{}figure}, \texttt{latency-\allowbreak{}fixes}, \texttt{tensorrt}, \texttt{trt-\allowbreak{}headrule}, \texttt{calib-\allowbreak{}methods}, \texttt{entropy-\allowbreak{}clsbranch}, \texttt{entropy-\allowbreak{}clsbranch-\allowbreak{}s}, \texttt{trt-\allowbreak{}s}, \texttt{trt-\allowbreak{}trace-\allowbreak{}26s}). Prediction dumps are kept locally (59 GB) and can be regenerated with \texttt{src/\allowbreak{}phase2.\allowbreak{}py}; all metrics are recomputable from them with \texttt{src/\allowbreak{}phase3.\allowbreak{}py} / \texttt{src/\allowbreak{}phase3\_\allowbreak{}stream.\allowbreak{}py}.
+Code and run metadata: this repository. Every number cites a \texttt{runs/\allowbreak{}} directory; milestone tags pin the code (\texttt{full-\allowbreak{}val}, \texttt{cls-\allowbreak{}branch}, \texttt{margin-\allowbreak{}analysis}, \texttt{toolchains}, \texttt{cls-\allowbreak{}branch-\allowbreak{}s}, \texttt{out-\allowbreak{}float}, \texttt{headline-\allowbreak{}figure}, \texttt{latency-\allowbreak{}fixes}, \texttt{tensorrt}, \texttt{trt-\allowbreak{}headrule}, \texttt{calib-\allowbreak{}methods}, \texttt{entropy-\allowbreak{}clsbranch}, \texttt{entropy-\allowbreak{}clsbranch-\allowbreak{}s}, \texttt{trt-\allowbreak{}s}, \texttt{trt-\allowbreak{}trace-\allowbreak{}26s}, \texttt{trt-\allowbreak{}latency}). Prediction dumps are kept locally (59 GB) and can be regenerated with \texttt{src/\allowbreak{}phase2.\allowbreak{}py}; all metrics are recomputable from them with \texttt{src/\allowbreak{}phase3.\allowbreak{}py} / \texttt{src/\allowbreak{}phase3\_\allowbreak{}stream.\allowbreak{}py}.
 
 \section*{References}
 {\footnotesize\raggedright 
