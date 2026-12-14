@@ -92,3 +92,7 @@ Tests: `pip install -r requirements-test.txt && pytest tests`.
   url    = {https://github.com/omrode1/no-safety-net}
 }
 ```
+
+## License
+
+Code: [MIT](LICENSE). The paper text is licensed separately, on its arXiv page.
