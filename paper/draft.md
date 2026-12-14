@@ -2,10 +2,10 @@
 
 **Om Rode** · Independent Researcher
 
-*Draft v1.0-rc4, 2026-12-14. Numbers link to run directories in github.com/omrode1/no-safety-net.*
+*December 2026. Code, run metadata and the source of every number: github.com/omrode1/no-safety-net.*
 
 <!-- Authors: do not describe this work as "first" or "novel" (see START_HERE §6 and the §8 re-check in NOTES.md). -->
-<!-- PDF: python paper/build_pdf.py (needs `pip install markdown` and Microsoft Edge). -->
+<!-- Version: v1.0 (git tags writeup-v1.0-rc*). PDFs: python paper/build_pdf.py (HTML -> PDF, Chrome/Edge); python paper/md2tex.py --build (LaTeX) / --arxiv (arXiv upload). -->
 
 ## Abstract
 

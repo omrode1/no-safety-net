@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "INT8 Quantization Hits the One-to-One Head: A Paired Study of NMS-Free Detectors"
+authors:
+  - family-names: Rode
+    given-names: Om
+type: software
+repository-code: "https://github.com/omrode1/no-safety-net"
+date-released: 2026-12-14
+keywords:
+  - object detection
+  - quantization
+  - INT8
+  - NMS-free
+  - YOLO
+  - TensorRT
