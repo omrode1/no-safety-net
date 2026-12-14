@@ -1,0 +1,47 @@
+{
+  "phase": "latency-trt",
+  "size": [
+    "n",
+    "s"
+  ],
+  "rounds": 9,
+  "iters": 200,
+  "warmup": 50,
+  "settings": {
+    "fp16": {
+      "mode": "fp16"
+    },
+    "int8": {
+      "mode": "cal"
+    }
+  },
+  "extra": [
+    "n:mo_shipped=runs/2026-12-14_phase2-yolo26n-subset500_172911/models/int8_entropy_n512_s8_kfheadout_mo_s0.engine",
+    "n:mo_noexcl=runs/2026-12-14_phase2-yolo26n-subset500_174252/models/int8_entropy_n512_s8_mo_s0.engine",
+    "n:mo_o2ocls=runs/2026-12-14_phase2-yolo26n-subset500_184319/models/int8_entropy_n512_s8_kfo2oclsheadout_mo_s0.engine",
+    "s:mo_shipped=runs/2026-12-14_phase2-yolo26s-subset500_175647/models/int8_entropy_n512_s8_kfheadout_mo_s0.engine",
+    "s:mo_noexcl=runs/2026-12-14_phase2-yolo26s-subset500_181954/models/int8_entropy_n512_s8_mo_s0.engine",
+    "s:mo_o2ocls=runs/2026-12-14_phase2-yolo26s-subset500_185630/models/int8_entropy_n512_s8_kfo2oclsheadout_mo_s0.engine"
+  ],
+  "tensorrt": "10.15.1.29",
+  "gpu_start": "NVIDIA GeForce RTX 3050 6GB Laptop GPU, 590.48.01, 1732 MHz, 2100 MHz, 56, 749.67 W",
+  "batch": 1,
+  "input": "1x3x640x640 fp32, GPU-resident",
+  "extra_engines": {
+    "n": {
+      "mo_shipped": "runs/2026-12-14_phase2-yolo26n-subset500_172911/models/int8_entropy_n512_s8_kfheadout_mo_s0.engine",
+      "mo_noexcl": "runs/2026-12-14_phase2-yolo26n-subset500_174252/models/int8_entropy_n512_s8_mo_s0.engine",
+      "mo_o2ocls": "runs/2026-12-14_phase2-yolo26n-subset500_184319/models/int8_entropy_n512_s8_kfo2oclsheadout_mo_s0.engine"
+    },
+    "s": {
+      "mo_shipped": "runs/2026-12-14_phase2-yolo26s-subset500_175647/models/int8_entropy_n512_s8_kfheadout_mo_s0.engine",
+      "mo_noexcl": "runs/2026-12-14_phase2-yolo26s-subset500_181954/models/int8_entropy_n512_s8_mo_s0.engine",
+      "mo_o2ocls": "runs/2026-12-14_phase2-yolo26s-subset500_185630/models/int8_entropy_n512_s8_kfo2oclsheadout_mo_s0.engine"
+    }
+  },
+  "git": {
+    "commit": "6b5d15b038354bec9eba8e56aed516e75c9db3ee",
+    "branch": "main",
+    "dirty": true
+  }
+}

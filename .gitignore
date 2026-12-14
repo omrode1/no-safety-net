@@ -15,6 +15,7 @@ runs/**/dumps/
 runs/**/models/*.xml
 runs/**/models/*.bin
 .venv-rfdetr/
+.venv-modelopt/
 queue.log
 queue.stdout
 *.log
@@ -30,3 +31,4 @@ paper/latex/main.*
 trt_fullval*.log
 paper/arxiv/
 paper/arxiv.tar.gz
+modelopt.log
