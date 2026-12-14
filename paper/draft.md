@@ -2,7 +2,7 @@
 
 **Om Rode** · Independent Researcher
 
-*Draft v1.0-rc2, 2026-12-11. Numbers link to run directories in github.com/omrode1/no-safety-net.*
+*Draft v1.0-rc3, 2026-12-14. Numbers link to run directories in github.com/omrode1/no-safety-net.*
 
 <!-- Authors: do not describe this work as "first" or "novel" (see START_HERE §6 and the §8 re-check in NOTES.md). -->
 <!-- PDF: python paper/build_pdf.py (needs `pip install markdown` and Microsoft Edge). -->
@@ -21,7 +21,8 @@ branch's convolutions, upstream of the Sigmoid; keeping those 15 of 126 convolut
 calibration the same branch fails differently, letting duplicate detections through (up to +2 per image), and the same fix
 stops that on all four models. On a GPU with TensorRT the penalty persists for YOLO26n and YOLOv10 but not as a gap between
 heads on YOLO26s, where TensorRT's symmetric calibration damages the NMS head's class branch; keeping that branch in FP16
-restores the penalty there too.
+restores the penalty there too. On an RTX 3050 the head fix that works under TensorRT costs 6–9% of INT8 latency and
+keeps INT8 1.3–1.6× faster than FP16.
 
 ## 1. Motivation
 
@@ -269,14 +270,40 @@ is larger on YOLO26s (14–16% of objects lost) than on any other model.
    from 17,950 to 21,595 (FP32: 22,997). On TensorRT the fix works in FP32 inside the QDQ graph, but not as Ultralytics' FP16
    layer constraint, because TensorRT still feeds those convs INT8 inputs; pinning the inputs to FP16 makes it work (§3.5).
 
-**Cost on CPU.** On our laptop CPU (Ryzen 5 4600H, ORT 1.32, real integer kernels, 1 and 4 threads), fixes 1 and 2 change latency
-by −7% to +3% relative to all-INT8 (three float convs: −2.5% to +2.3%; whole branch in FP32: −7% to −2%, faster because INT8 is slow
-here). The baseline caveat matters more: on this CPU, which has no VNNI, INT8 is slower than FP32 everywhere (S8 activations,
-as in the study: 1.7–2.4× slower; U8 activations, ORT's fast path: 1.3–1.7×). So this CPU bounds the cost of the fixes from above
-only weakly; on hardware where INT8 is fast, the bound is the compute share above.
 3. **Label-free score alignment.** Run FP32 and INT8 on unlabeled images, pair their detections by anchor and class, and fit a monotone
    (isotonic) map from INT8 to FP32 scores; then reuse the FP32 threshold. This recovers about half of YOLO26n's F1 loss (−0.031 →
    −0.015; per-tensor −0.060 → −0.031), as much as re-tuning the threshold with labels. Per-class maps overfit.
+
+**Cost on a GPU.** Fixes 1 and 2 only make sense if INT8 is worth keeping, so we timed them where it is: TensorRT 10.15 on an
+RTX 3050 Laptop GPU (INT8 tensor cores), batch 1, 640×640, inputs and outputs resident on the GPU, CUDA-event timing over 9
+interleaved rounds of 200 runs. Each fix is reported as the per-round ratio to all-INT8, paired as on CPU; all engines come from
+the same ONNX model and seed-0 calibration (`runs/2026-12-11_latency-trt_161151`).
+
+<!-- caption: TensorRT 10.15 latency on an RTX 3050 Laptop GPU (batch 1, 640×640, median ms; in parentheses, the ratio to all-INT8). Head-fix rows follow §3.5 setting (ii). -->
+| ms (× all-INT8) | YOLO26n | YOLO26s |
+|---|---|---|
+| FP32 | 5.11 (3.22×) | 12.25 (5.16×) |
+| FP16 | 2.18 (1.37×) | 4.21 (1.78×) |
+| all-INT8 | 1.59 | 2.36 |
+| + 12 head output convs in FP16 (Ultralytics' rule) | 1.66 (1.04×) | 2.50 (1.06×) |
+| + 12 head output convs and their inputs in FP16 † | 1.69 (1.06×) | 2.57 (1.09×) |
+| + 12 head output convs in FP32 | 1.76 (1.11×) | 2.68 (1.13×) |
+
+INT8 is 1.37× (n) and 1.78× (s) faster than FP16 here, and every fix keeps most of that: the variant that works on TensorRT
+(†) costs 6–9% over all-INT8 and still runs 1.29× / 1.64× faster than FP16. The fixes cost more than their arithmetic (the 12
+convs are at most 4.1% of the MACs): each float island adds INT8↔FP16 conversions, and the engine's reformatting layers go from 23
+to 51 (n) and from 5 to 29 (s) under Ultralytics' rule. On a GPU the precision boundary, not the float math, is the cost; FP32
+islands cost about twice FP16 ones. † On this GPU TensorRT has no kernel for a fused Conv+SiLU with INT8 input and forced FP16
+output, so the convolutions producing those inputs also run in FP16. That keeps more in float than the §3.5 engine, and it is
+at least as accurate (500 images, 3 seeds): objects lost 2.5% / 4.6% on YOLO26n (penalty +2.1 pp, all-INT8 +4.2 pp on this
+GPU) and 3.7% / 4.2% on YOLO26s (all-INT8 7.2% / 6.6%), so the row is a measured cost/accuracy pair
+(`runs/2026-12-11_phase3-phase2-yolo26n-subset500_164935`, `…yolo26s-subset500_165645`).
+
+**Cost on CPU.** On our laptop CPU (Ryzen 5 4600H, ORT 1.32, real integer kernels, 1 and 4 threads), fixes 1 and 2 change latency
+by −7% to +3% relative to all-INT8 (three float convs: −2.5% to +2.3%; whole branch in FP32: −7% to −2%, faster because INT8 is slow
+here). This CPU has no VNNI, and INT8 is slower than FP32 on it everywhere (S8 activations, as in the study: 1.7–2.4× slower;
+U8 activations, ORT's fast path: 1.3–1.7×), so it bounds the cost of the fixes only weakly; the GPU numbers above are the
+relevant ones.
 
 ## 5. Limitations
 
@@ -289,7 +316,8 @@ only weakly; on hardware where INT8 is fast, the bound is the compute share abov
 - OpenVINO's INT8 runtime damaged the one-to-many *box* branch (YOLO26n NMS head −13.5 AP), so it could not be used for the head
   comparison. Its ONNX frontend also mis-executed NNCF's QDQ model (AP ≈ 0). Both are recorded as toolchain effects.
 - INT8 is simulated on CPU except §3.5 (TensorRT, two consumer GPUs, nano and s models, 500 images). NPUs untested.
-  Latency was measured only on one non-VNNI laptop CPU, where INT8 is slower than FP32.
+  Latency was measured at batch 1 on one consumer GPU (RTX 3050, TensorRT) and one non-VNNI laptop CPU; the raw-heads export
+  keeps both heads, so absolute times are slightly above a deployed model's.
 - Our end-to-end export uses the one-to-one head directly. Ultralytics' default export (`nms=None`) did not show the score shift
   in their measurement, so the penalty concerns end-to-end (NMS-free) deployment specifically.
 
@@ -340,7 +368,7 @@ contributed to Ultralytics by this paper's author (ultralytics#27450).
 ## 7. Reproducibility
 
 Code and run metadata: this repository. Every number cites a `runs/` directory; milestone tags pin the code (`full-val`, `cls-branch`,
-`margin-analysis`, `toolchains`, `cls-branch-s`, `out-float`, `headline-figure`, `latency-fixes`, `tensorrt`, `trt-headrule`, `calib-methods`, `entropy-clsbranch`, `entropy-clsbranch-s`, `trt-s`, `trt-trace-26s`). Prediction dumps are kept locally (59 GB) and can be
+`margin-analysis`, `toolchains`, `cls-branch-s`, `out-float`, `headline-figure`, `latency-fixes`, `tensorrt`, `trt-headrule`, `calib-methods`, `entropy-clsbranch`, `entropy-clsbranch-s`, `trt-s`, `trt-trace-26s`, `trt-latency`). Prediction dumps are kept locally (59 GB) and can be
 regenerated with `src/phase2.py`; all metrics are recomputable from them with `src/phase3.py` / `src/phase3_stream.py`.
 
 ## Appendix A. RF-DETR nano
