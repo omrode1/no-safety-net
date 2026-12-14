@@ -1,5 +1,8 @@
 # Results so far: does INT8 break NMS-free detectors differently?
 
+> **Superseded:** this summary stops at 2026-12-01. The paper ([`paper/draft.md`](paper/draft.md), PDFs in the
+> [releases](https://github.com/omrode1/no-safety-net/releases)) is current; it adds TensorRT, calibrators, latency and full-val GPU runs.
+
 Status as of 2026-12-01. Full lab log: [NOTES.md](NOTES.md). Brief: [START_HERE.md](START_HERE.md).
 Do not describe any of this as "first" or "novel" (§6). Practitioner prior work on YOLO26 INT8 confidence compression exists
 (Ultralytics PR #25020, issue #24668) and must be cited; see the §8 re-check in NOTES.
