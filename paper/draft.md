@@ -2,7 +2,7 @@
 
 **Om Rode** · Independent Researcher
 
-*Draft v1.0-rc3, 2026-12-14. Numbers link to run directories in github.com/omrode1/no-safety-net.*
+*Draft v1.0-rc4, 2026-12-14. Numbers link to run directories in github.com/omrode1/no-safety-net.*
 
 <!-- Authors: do not describe this work as "first" or "novel" (see START_HERE §6 and the §8 re-check in NOTES.md). -->
 <!-- PDF: python paper/build_pdf.py (needs `pip install markdown` and Microsoft Edge). -->
@@ -205,6 +205,21 @@ one-to-many class branch in FP16 under TensorRT's own calibration confirms it (l
 (runner-up −0.018), the NMS-free head is unchanged, and the penalty reappears at +2.9 pp (YOLO26n: +4.2 pp). The tie on YOLO26s
 was the control head being damaged, not the NMS-free head being spared.
 
+On full val2017 (RTX 3050, setting ii, 3 seeds), YOLO26 repeats the subset results to within 0.5 pp everywhere:
+
+<!-- caption: TensorRT calibration (setting ii) on full val2017 (5000 images, 3 seeds, RTX 3050): objects lost per head [95% CI], with the NMS-free penalty. The fix row keeps the 12 head output convolutions and the convolutions that produce their inputs in FP16 (§4). -->
+| full val, objects lost NMS / NMS-free (penalty) | YOLO26n | YOLO26s |
+|---|---|---|
+| ORT MinMax, simulated (§3.1, for reference) | 3.5% / 8.4% (+4.9 pp) | 2.8% / 6.7% (+4.0 pp) |
+| (ii) TensorRT calibration | 4.9% [4.6, 5.2] / **8.6%** [8.2, 9.0] (+3.7 pp) | 6.8% [6.5, 7.2] / 7.1% [6.8, 7.5] (+0.3 pp) |
+| (ii) + 12 head convs and their inputs' producers in FP16 | 2.7% [2.5, 2.9] / 4.6% [4.3, 4.9] (+1.9 pp) | 3.6% [3.4, 3.9] / 4.4% [4.1, 4.6] (+0.8 pp) |
+
+On YOLO26n the NMS-free head loses 3.7 pp more objects than the NMS head under TensorRT's own calibration (ΔAP −2.06 vs
+−3.49), and the head fix halves both heads' losses, leaving +1.9 pp. On YOLO26s the tie holds on full val, with the NMS head
+damaged as on the subset (6.8% vs 2.8% under ORT); the fix lowers both heads and leaves a small penalty whose intervals no
+longer overlap (+0.8 pp). Runs: `runs/2026-12-14_phase3s-phase2-yolo26n-full_151103`, `_152720`; `…yolo26s-full_154759`,
+`_160841`.
+
 ### 3.6 Other calibrators
 
 All ORT results above use MinMax ranges. We repeated the 500-image comparison with ORT's Percentile (99.999th percentile of
@@ -295,9 +310,8 @@ convs are at most 4.1% of the MACs): each float island adds INT8↔FP16 conversi
 to 51 (n) and from 5 to 29 (s) under Ultralytics' rule. On a GPU the precision boundary, not the float math, is the cost; FP32
 islands cost about twice FP16 ones. † On this GPU TensorRT has no kernel for a fused Conv+SiLU with INT8 input and forced FP16
 output, so the convolutions producing those inputs also run in FP16. That keeps more in float than the §3.5 engine, and it is
-at least as accurate (500 images, 3 seeds): objects lost 2.5% / 4.6% on YOLO26n (penalty +2.1 pp, all-INT8 +4.2 pp on this
-GPU) and 3.7% / 4.2% on YOLO26s (all-INT8 7.2% / 6.6%), so the row is a measured cost/accuracy pair
-(`runs/2026-12-11_phase3-phase2-yolo26n-subset500_164935`, `…yolo26s-subset500_165645`).
+at least as accurate. On full val2017 (3 seeds) it loses 2.7% / 4.6% of objects on YOLO26n (penalty +1.9 pp; all-INT8
++3.7 pp) and 3.6% / 4.4% on YOLO26s (all-INT8 6.8% / 7.1%), so the row is a measured cost/accuracy pair (§3.5, last table).
 
 **Cost on CPU.** On our laptop CPU (Ryzen 5 4600H, ORT 1.32, real integer kernels, 1 and 4 threads), fixes 1 and 2 change latency
 by −7% to +3% relative to all-INT8 (three float convs: −2.5% to +2.3%; whole branch in FP32: −7% to −2%, faster because INT8 is slow
@@ -315,7 +329,8 @@ relevant ones.
 - Mechanism analyses use a 500-image subset; the subset under-resolved YOLOv10n's small penalty, which full val revealed.
 - OpenVINO's INT8 runtime damaged the one-to-many *box* branch (YOLO26n NMS head −13.5 AP), so it could not be used for the head
   comparison. Its ONNX frontend also mis-executed NNCF's QDQ model (AP ≈ 0). Both are recorded as toolchain effects.
-- INT8 is simulated on CPU except §3.5 (TensorRT, two consumer GPUs, nano and s models, 500 images). NPUs untested.
+- INT8 is simulated on CPU except §3.5 (TensorRT, two consumer GPUs, nano and s models, 500 images; YOLO26 also on full
+  val2017 on one GPU). NPUs untested.
   Latency was measured at batch 1 on one consumer GPU (RTX 3050, TensorRT) and one non-VNNI laptop CPU; the raw-heads export
   keeps both heads, so absolute times are slightly above a deployed model's.
 - Our end-to-end export uses the one-to-one head directly. Ultralytics' default export (`nms=None`) did not show the score shift
@@ -368,7 +383,7 @@ contributed to Ultralytics by this paper's author (ultralytics#27450).
 ## 7. Reproducibility
 
 Code and run metadata: this repository. Every number cites a `runs/` directory; milestone tags pin the code (`full-val`, `cls-branch`,
-`margin-analysis`, `toolchains`, `cls-branch-s`, `out-float`, `headline-figure`, `latency-fixes`, `tensorrt`, `trt-headrule`, `calib-methods`, `entropy-clsbranch`, `entropy-clsbranch-s`, `trt-s`, `trt-trace-26s`, `trt-latency`). Prediction dumps are kept locally (59 GB) and can be
+`margin-analysis`, `toolchains`, `cls-branch-s`, `out-float`, `headline-figure`, `latency-fixes`, `tensorrt`, `trt-headrule`, `calib-methods`, `entropy-clsbranch`, `entropy-clsbranch-s`, `trt-s`, `trt-trace-26s`, `trt-latency`, `trt-fullval`). Prediction dumps are kept locally (59 GB) and can be
 regenerated with `src/phase2.py`; all metrics are recomputable from them with `src/phase3.py` / `src/phase3_stream.py`.
 
 ## Appendix A. RF-DETR nano
