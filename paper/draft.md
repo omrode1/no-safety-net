@@ -327,7 +327,7 @@ relevant ones.
 duplicates; it is the classification cost in the matching that pushes a neighbour's score below the chosen prediction's, the
 *score gap*. DeFCN/POTO [Wang et al. 2021] and FCOS-PSS [Zhou et al. 2021] bring the same idea to fully convolutional detectors.
 YOLOv10 [Wang et al. 2024] trains a one-to-many and a one-to-one head with consistent dual assignments and ships the one-to-one
-head; YOLO26 [Ultralytics 2025; reviewed by Sapkota et al. 2025] keeps this design, drops DFL and advertises easier INT8
+head; YOLO26 [Jocher et al. 2026; reviewed by Sapkota et al. 2025] keeps this design, drops DFL and advertises easier INT8
 deployment. Park et al. [2024] describe DETR outputs as a *specialist* strategy (one calibrated prediction per object, the rest
 near zero) and argue AP and ECE miss what matters for such detectors. Our study takes these margins as the thing quantization
 might break and measures them directly, inside checkpoints that also carry a one-to-many head as a control.
@@ -405,6 +405,7 @@ Links as checked in NOTES.md (§8 re-checks, 2026-11-28; re-checked 2026-12-04).
 - Fisher-aware Quantization for DETR 2024 (WANT@ICML). arXiv 2407.03442
 - Gu et al. 2026, Precision-Induced Miscalibration (ICML, PMLR v306).
 - Hooker et al. 2019, What Do Compressed DNNs Forget? arXiv 1911.05248; 2020, Characterising Bias in Compressed Models. arXiv 2010.03058
+- Jocher et al. 2026, Ultralytics YOLO26: Unified Real-Time End-to-End Vision Models. arXiv 2606.03748
 - *Is INT8 Portable?* 2026. arXiv 2609.16085
 - Küppers et al. 2020, Multivariate Confidence Calibration for Object Detection (CVPR Workshops, SAIAD). arXiv 2004.13546
 - Kuzucu, Oksuz et al. 2024, On Calibration of Object Detectors (ECCV). arXiv 2405.20459

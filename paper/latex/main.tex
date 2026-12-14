@@ -13,6 +13,8 @@
 \titleformat{\subsection}{\normalsize\bfseries\itshape}{}{0pt}{}
 \titlespacing*{\section}{0pt}{10pt plus 2pt}{4pt}
 \titlespacing*{\subsection}{0pt}{8pt plus 2pt}{3pt}
+\usepackage[round,sort]{natbib}
+\setlength{\bibsep}{1pt}
 \usepackage[hidelinks]{hyperref}
 \setlength{\parskip}{3pt}
 \setlength{\parindent}{0pt}
@@ -37,7 +39,7 @@ End-to-end detectors such as YOLOv10 and YOLO26 replace non-maximum suppression 
 ]
 \section*{1. Motivation}
 
-A one-to-one head suppresses duplicates by a learned score margin rather than by box overlap: one prediction per object is trained to be confident and calibrated, its neighbours are pushed towards zero [Sun et al.\ 2021; Park et al.\ 2024]. Quantization noise acts directly on scores. An NMS-based head can absorb some score noise because NMS removes overlapping boxes regardless of their exact scores. A one-to-one head has no such fallback. Practitioners have reported INT8 ``confidence compression'' on YOLO26 (Ultralytics issue \#24668: the INT8 F1 peak moves from confidence 0.33 to 0.09 while mAP stays healthy) and have mitigated it by keeping the final Sigmoid out of INT8 (Ultralytics PR \#25020). We measure the effect in a controlled, paired way, ask what it costs at deployment, locate where in the network it arises, and test it on real INT8 kernels (TensorRT, §3.5).
+A one-to-one head suppresses duplicates by a learned score margin rather than by box overlap: one prediction per object is trained to be confident and calibrated, its neighbours are pushed towards zero \citep{sun2021end,park2024uncertainty}. Quantization noise acts directly on scores. An NMS-based head can absorb some score noise because NMS removes overlapping boxes regardless of their exact scores. A one-to-one head has no such fallback. Practitioners have reported INT8 ``confidence compression'' on YOLO26 (Ultralytics issue \#24668: the INT8 F1 peak moves from confidence 0.33 to 0.09 while mAP stays healthy) and have mitigated it by keeping the final Sigmoid out of INT8 (Ultralytics PR \#25020). We measure the effect in a controlled, paired way, ask what it costs at deployment, locate where in the network it arises, and test it on real INT8 kernels (TensorRT, §3.5).
 
 \textbf{Contributions.}
 
@@ -256,13 +258,13 @@ INT8 is 1.37× (n) and 1.78× (s) faster than FP16 here, and every fix keeps mos
 
 \section*{6. Related work}
 
-\textbf{End-to-end detection relies on a score margin.} Sun et al.\ [2021] show that one-to-one label assignment alone does not remove duplicates; it is the classification cost in the matching that pushes a neighbour's score below the chosen prediction's, the \emph{score gap}. DeFCN/POTO [Wang et al.\ 2021] and FCOS-PSS [Zhou et al.\ 2021] bring the same idea to fully convolutional detectors. YOLOv10 [Wang et al.\ 2024] trains a one-to-many and a one-to-one head with consistent dual assignments and ships the one-to-one head; YOLO26 [Ultralytics 2025; reviewed by Sapkota et al.\ 2025] keeps this design, drops DFL and advertises easier INT8 deployment. Park et al.\ [2024] describe DETR outputs as a \emph{specialist} strategy (one calibrated prediction per object, the rest near zero) and argue AP and ECE miss what matters for such detectors. Our study takes these margins as the thing quantization might break and measures them directly, inside checkpoints that also carry a one-to-many head as a control.
+\textbf{End-to-end detection relies on a score margin.} \citet{sun2021end} show that one-to-one label assignment alone does not remove duplicates; it is the classification cost in the matching that pushes a neighbour's score below the chosen prediction's, the \emph{score gap}. DeFCN/POTO \citep{wang2021defcn} and FCOS-PSS \citep{zhou2021pss} bring the same idea to fully convolutional detectors. YOLOv10 \citep{wang2024yolov10} trains a one-to-many and a one-to-one head with consistent dual assignments and ships the one-to-one head; YOLO26 (\citealp{jocher2026yolo26}; reviewed by \citealp{sapkota2025yolo26}) keeps this design, drops DFL and advertises easier INT8 deployment. \citet{park2024uncertainty} describe DETR outputs as a \emph{specialist} strategy (one calibrated prediction per object, the rest near zero) and argue AP and ECE miss what matters for such detectors. Our study takes these margins as the thing quantization might break and measures them directly, inside checkpoints that also carry a one-to-many head as a control.
 
-\textbf{Quantizing detectors.} Most work on detector PTQ and QAT optimises AP. Reg-PTQ [Ding et al.\ 2024] argues regression branches are the hard part of a fully quantized detector; we find the opposite ordering for these heads, with box geometry barely affected and the one-to-one \emph{class} branch carrying the damage. Q-DETR [Xu et al.\ 2023] and AQ-DETR [2024] trace low-bit DETR loss to query distortion and unstable matching; Fisher-aware DETR quantization [2024] shows some categories lose far more than mAP suggests. Robustness studies of INT8 YOLO under TensorRT [2025] and across backends (\emph{Is INT8 Portable?}, 2026) report AP and prediction disagreement, not per-head confidence. CucumberVision [2026] documents a structural failure of NMS-free YOLO26 heads when boxes and scores share one quantized tensor; our raw-head export avoids it by design (§2).
+\textbf{Quantizing detectors.} Most work on detector PTQ and QAT optimises AP. Reg-PTQ \citep{ding2024regptq} argues regression branches are the hard part of a fully quantized detector; we find the opposite ordering for these heads, with box geometry barely affected and the one-to-one \emph{class} branch carrying the damage. Q-DETR \citep{xu2023qdetr} and AQ-DETR \citep{wang2024aqdetr} trace low-bit DETR loss to query distortion and unstable matching; Fisher-aware DETR quantization \citep{yang2024fisher} shows some categories lose far more than mAP suggests. Robustness studies of INT8 YOLO under TensorRT \citep{karimov2025robustness} and across backends (\emph{Is INT8 Portable?}, \citealp{shin2026int8}) report AP and prediction disagreement, not per-head confidence. CucumberVision \citep{kaur2026cucumber} documents a structural failure of NMS-free YOLO26 heads when boxes and scores share one quantized tensor; our raw-head export avoids it by design (§2).
 
-\textbf{Quantization changes decisions, not only accuracy.} In classification, low-confidence predictions are the first to flip after PTQ and overconfidence can make accuracy look robust [Xia et al.\ 2021]; accuracy can stay level while many individual answers change [Dutta et al.\ 2024], and these flips are systematic rather than random [Bouguerra et al.\ 2026]. Reduced precision also shifts calibration [Gu et al.\ 2026]. Top-line metrics can hide damage concentrated in a subset [Hooker et al.\ 2019, 2020]. For retrieval, a top-1 result survives quantization only when its score gap exceeds the rounding error [2026]. Our operating-point analysis (P5) is the detection analogue: AP changes little while objects drop below a fixed threshold.
+\textbf{Quantization changes decisions, not only accuracy.} In classification, low-confidence predictions are the first to flip after PTQ and overconfidence can make accuracy look robust \citep{xia2021dilemma}; accuracy can stay level while many individual answers change \citep{dutta2024accuracy}, and these flips are systematic rather than random \citep{bouguerra2026flips}. Reduced precision also shifts calibration \citep{gu2026precision}. Top-line metrics can hide damage concentrated in a subset \citep{hooker2019forget,hooker2020bias}. For retrieval, a top-1 result survives quantization only when its score gap exceeds the rounding error \citep{zhou2026retrieval}. Our operating-point analysis (P5) is the detection analogue: AP changes little while objects drop below a fixed threshold.
 
-\textbf{Detector calibration.} We follow Kuzucu et al.\ [2024] in measuring calibration at a model-specific operating threshold with LaECE₀ and LRP, rather than D-ECE over all detections [Küppers et al.\ 2020], and use their finding that post-hoc isotonic regression is a strong baseline. Our label-free alignment differs in fitting the map from INT8 to FP32 scores on unlabeled images, a relative of histogram-matching threshold transfer [RoyChowdhury et al.\ 2019] and of data-free bias correction [Nagel et al.\ 2019]. TIDE [Bolya et al.\ 2020] supplies the duplicate-error measure used for P2.
+\textbf{Detector calibration.} We follow \citet{kuzucu2024calibration} in measuring calibration at a model-specific operating threshold with LaECE₀ and LRP, rather than D-ECE over all detections \citep{kuppers2020multivariate}, and use their finding that post-hoc isotonic regression is a strong baseline. Our label-free alignment differs in fitting the map from INT8 to FP32 scores on unlabeled images, a relative of histogram-matching threshold transfer \citep{roychowdhury2019adaptation} and of data-free bias correction \citep{nagel2019dfq}. TIDE \citep{bolya2020tide} supplies the duplicate-error measure used for P2.
 
 \textbf{Practitioner reports on YOLO26 INT8.} The closest prior evidence is not a paper. Ultralytics issue \#24668 reports that YOLO26's INT8 F1 peak moves from confidence 0.33 to 0.09 while mAP stays healthy, and maintainers attribute it to ``confidence compression''. Ultralytics PR \#25020 keeps the final Sigmoid out of TensorRT INT8 for this reason. Model cards from Synaptics (tied duplicate boxes from saturated INT8 outputs) and EdgeFirst (end-to-end INT8 collapse on some NPUs) describe related symptoms without a controlled comparison. Ultralytics' Hailo guide notes that quantization shifts YOLO26 scores down by about 0.05 and advises lowering the threshold, and its end-to-end guide lists formats that silently fall back to the one-to-many head. Ultralytics PR \#27520 removes duplicates that reduced-precision exports with embedded NMS produce through a different mechanism (precision loss in the per-class box offset), not the one studied here. Our contribution relative to these reports is a paired measurement against the same checkpoint's NMS head, a contrast with YOLOv10, and the finding that the shift builds up in the one-to-one class branch's convolutions upstream of the Sigmoid, so excluding the Sigmoid alone does not remove it (§3.4). The ONNX fix in §4 was contributed to Ultralytics by this paper's author (ultralytics\#27450).
 
@@ -270,46 +272,12 @@ INT8 is 1.37× (n) and 1.78× (s) faster than FP16 here, and every fix keeps mos
 
 Code and run metadata: this repository. Every number cites a \texttt{runs/\allowbreak{}} directory; milestone tags pin the code (\texttt{full-\allowbreak{}val}, \texttt{cls-\allowbreak{}branch}, \texttt{margin-\allowbreak{}analysis}, \texttt{toolchains}, \texttt{cls-\allowbreak{}branch-\allowbreak{}s}, \texttt{out-\allowbreak{}float}, \texttt{headline-\allowbreak{}figure}, \texttt{latency-\allowbreak{}fixes}, \texttt{tensorrt}, \texttt{trt-\allowbreak{}headrule}, \texttt{calib-\allowbreak{}methods}, \texttt{entropy-\allowbreak{}clsbranch}, \texttt{entropy-\allowbreak{}clsbranch-\allowbreak{}s}, \texttt{trt-\allowbreak{}s}, \texttt{trt-\allowbreak{}trace-\allowbreak{}26s}, \texttt{trt-\allowbreak{}latency}). Prediction dumps are kept locally (59 GB) and can be regenerated with \texttt{src/\allowbreak{}phase2.\allowbreak{}py}; all metrics are recomputable from them with \texttt{src/\allowbreak{}phase3.\allowbreak{}py} / \texttt{src/\allowbreak{}phase3\_\allowbreak{}stream.\allowbreak{}py}.
 
-\section*{References}
-{\footnotesize\raggedright 
-Links as checked in NOTES.md (§8 re-checks, 2026-11-28; re-checked 2026-12-04). Venues marked ``arXiv'' are not yet confirmed.
-
-\begin{list}{}{\setlength{\leftmargin}{10pt}\setlength{\itemindent}{-10pt}\setlength{\itemsep}{1pt}\setlength{\parsep}{0pt}}
-\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
-\item Bolya et al.\ 2020, TIDE (ECCV). arXiv 2008.08115
-\item Bouguerra et al.\ 2026, Quantization-Induced Flips Are Not Random (NeurIPS). neurips.cc/virtual/2026/poster/151104
-\item CucumberVision 2026. arXiv 2611.09490
-\item Ding et al.\ 2024, Reg-PTQ (CVPR).
-\item Dutta et al.\ 2024, Accuracy is Not All You Need (NeurIPS). arXiv 2407.09141
-\item EdgeFirst yolo26-det model card. huggingface.co/EdgeFirst/yolo26-det
-\item Fisher-aware Quantization for DETR 2024 (WANT@ICML). arXiv 2407.03442
-\item Gu et al.\ 2026, Precision-Induced Miscalibration (ICML, PMLR v306).
-\item Hooker et al.\ 2019, What Do Compressed DNNs Forget? arXiv 1911.05248; 2020, Characterising Bias in Compressed Models. arXiv 2010.03058
-\item \emph{Is INT8 Portable?} 2026. arXiv 2609.16085
-\item Küppers et al.\ 2020, Multivariate Confidence Calibration for Object Detection (CVPR Workshops, SAIAD). arXiv 2004.13546
-\item Kuzucu, Oksuz et al.\ 2024, On Calibration of Object Detectors (ECCV). arXiv 2405.20459
-\item Nagel et al.\ 2019, Data-Free Quantization (ICCV). arXiv 1906.04721
-\item Park, Sobolewski, Azizan 2024, Uncertainty Quantification in Detection Transformers: Object-Level Calibration and Image-Level Reliability. arXiv 2412.01782
-\item Q-DETR 2023. arXiv 2304.00253 · AQ-DETR 2024 (AAAI).
-\item Quantization Robustness to Input Degradations (YOLO, TensorRT) 2025. arXiv 2508.19600
-\item RoyChowdhury et al.\ 2019, threshold transfer by histogram matching (CVPR). arXiv 1904.07305
-\item Sapkota et al.\ 2025, YOLO26 review. arXiv 2509.25164
-\item Sun et al.\ 2021, What Makes for End-to-End Object Detection? (ICML). arXiv 2012.05780
-\item Synaptics yolov26n\_od model card. huggingface.co/Synaptics/yolov26n\_od
-\item The Undetected Damage of Quantization on Retrieval 2026. arXiv 2609.24322
-\item Ultralytics issue \#24668, PRs \#25020, \#27340, \#27450, \#27520; Hailo and end-to-end detection guides (docs.ultralytics.com). github.com/ultralytics/ultralytics
-\item Wang et al.\ 2021, DeFCN/POTO (CVPR).
-\item Wang et al.\ 2024, YOLOv10 (NeurIPS). arXiv 2405.14458
-\item Xia et al.\ 2021, Dilemma between Confidence and Calibration in Quantized NNs (NeurIPS Workshop, ICBINB). arXiv 2111.08163
-\item Robinson et al.\ 2026, RF-DETR (ICLR). arXiv 2511.09554
-\item Zhou et al.\ 2021, FCOS-PSS. arXiv 2101.11782
-\end{list}}
-
+{\footnotesize\nocite{ultralytics2026github,synaptics2026yolo26,edgefirst2026yolo26}\bibliographystyle{plainnat}\bibliography{refs}}
 \appendix
 
 \section*{Appendix A. RF-DETR nano}
 
-RF-DETR [Robinson et al.\ 2026] is NMS-free by design (one-to-one matching in a DETR decoder), but its checkpoint has no NMS head, so there is no paired control. Same INT8 recipe (ORT MinMax-512, S8/S8 per-channel, Conv/Gemm/MatMul, 3 seeds, simulated), RF-DETR's own preprocessing (plain resize to 384, ImageNet normalisation) and post-processing (sigmoid, top-300 over query × class), 500-image subset (\texttt{runs/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}30\_\allowbreak{}rfdetr-\allowbreak{}nano-\allowbreak{}subset500\_\allowbreak{}134236}, \texttt{src/\allowbreak{}rfdetr\_\allowbreak{}appendix.\allowbreak{}py}).
+RF-DETR \citep{robinson2026rfdetr} is NMS-free by design (one-to-one matching in a DETR decoder), but its checkpoint has no NMS head, so there is no paired control. Same INT8 recipe (ORT MinMax-512, S8/S8 per-channel, Conv/Gemm/MatMul, 3 seeds, simulated), RF-DETR's own preprocessing (plain resize to 384, ImageNet normalisation) and post-processing (sigmoid, top-300 over query × class), 500-image subset (\texttt{runs/\allowbreak{}2026-\allowbreak{}11-\allowbreak{}30\_\allowbreak{}rfdetr-\allowbreak{}nano-\allowbreak{}subset500\_\allowbreak{}134236}, \texttt{src/\allowbreak{}rfdetr\_\allowbreak{}appendix.\allowbreak{}py}).
 
 \begin{table}[!htb]
 \centering\small

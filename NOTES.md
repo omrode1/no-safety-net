@@ -1097,3 +1097,24 @@ s all-INT8 from 2026-12-10 (`_154825` / `_115819`).
   trace), so running them in FP16 does what pinning the whole class branch did (3.7%, `_145919`).
 - YOLO26n weights re-downloaded on this machine are the paper's: FP32 AP identical (NMS 0.41816 to all digits; NMS-free
   0.40350 vs 0.40349).
+
+## 2026-12-14 · Submission prep: leads checked, BibTeX for the LaTeX version
+
+Why: the two "unverified leads" from 2026-12-10 had to be read before citing, and the LaTeX version had a hand-typed
+reference list that a venue template cannot use.
+
+- **arXiv 2606.03748 is the official YOLO26 paper** (Jocher et al., "Ultralytics YOLO26: Unified Real-Time End-to-End
+  Vision Models"). It has **no INT8 results** (T4 TensorRT **FP16** latency only), so the search's "YOLO26 INT8 numbers" claim
+  was wrong. It is now the primary YOLO26 citation in §6 (was "Ultralytics 2025"). Useful context it gives: it reports both heads
+  and has the one-to-one head 0.6–0.8 AP behind the NMS head across scales (our FP32 full val: 0.6 on YOLO26n), and it presents
+  the NMS-free path as the default deployment.
+- **YOLOv10 issues: no source on one-to-one head PTQ sensitivity.** THU-MIG/yolov10 issues on INT8/quantization are how-to
+  questions (#131, #176, #374), apart from #403: a pure-INT8 TensorRT 8.6 engine detects nothing, while FP16+INT8 works
+  (same report as NVIDIA/TensorRT#4074; the only reply suggests QAT, with no diagnosis). Anecdotal and undiagnosed, so not cited.
+- **All 23 arXiv IDs in the references resolve** with matching titles (arXiv API, 2026-12-14). Non-arXiv entries checked
+  against the publisher: Reg-PTQ (CVF, pp. 16174–16184), AQ-DETR (AAAI 38, pp. 15598–15606), Gu et al. (PMLR v306,
+  pp. 37158–37194), Bouguerra et al. (NeurIPS 2026 poster page, 4 authors).
+- `paper/latex/refs.bib` (30 entries; author lists from the arXiv API, not typed by hand) + `md2tex.py` CITES map: bracket
+  citations become `\citep`/`\citet` (natbib, plainnat). The converter fails if a mapped citation is missing from the
+  draft or a bracket citation is unmapped, so the two cannot drift. The HTML build keeps the hand-written list.
+
