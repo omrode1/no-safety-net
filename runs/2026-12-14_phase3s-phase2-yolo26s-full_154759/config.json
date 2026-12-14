@@ -1,0 +1,22 @@
+{
+  "phase": 3,
+  "streamed": true,
+  "source": "runs/2026-12-14_phase2-yolo26s-full_153038",
+  "bootstrap": 1000,
+  "keep_score": 0.05,
+  "families": {
+    "int8_minmax_n512_s8_trtcal_trt": [
+      "int8_minmax_n512_s8_trtcal_s0_trt",
+      "int8_minmax_n512_s8_trtcal_s1_trt",
+      "int8_minmax_n512_s8_trtcal_s2_trt"
+    ]
+  },
+  "tide": false,
+  "threshold": "F1-optimal for FP32 on split A (even positions)",
+  "eval_split": "B (odd positions)",
+  "git": {
+    "commit": "a48784d5cbf678f6bbebd6d0c80e3b911ef4b9ac",
+    "branch": "main",
+    "dirty": true
+  }
+}

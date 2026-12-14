@@ -27,3 +27,4 @@ paper/draft.html
 paper/latex/figures/
 paper/latex/main.*
 !paper/latex/main.tex
+trt_fullval*.log

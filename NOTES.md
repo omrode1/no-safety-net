@@ -1118,3 +1118,30 @@ reference list that a venue template cannot use.
   citations become `\citep`/`\citet` (natbib, plainnat). The converter fails if a mapped citation is missing from the
   draft or a bracket citation is unmapped, so the two cannot drift. The HTML build keeps the hand-written list.
 
+
+## 2026-12-14 · TensorRT on full val2017 (YOLO26n/s, RTX 3050) · the subset results hold to within 0.5 pp
+
+Why: every GPU number in §3.5 and §4 used the 500-image subset; the CPU headline is on full val. `scripts/run_trt_fullval.sh`:
+phase2 `--split full --no-fp16 --exec trt --quantizer trt`, 3 seeds, then `src.phase3_stream`. Four arms per the §4 fix row.
+
+| full val, objects lost NMS / NMS-free [95% CI] (penalty) | ΔAP NMS / NMS-free | YOLO26n | YOLO26s |
+|---|---|---|---|
+| (ii) TensorRT calibration | n −2.06 / −3.49; s −2.65 / −3.25 | 4.9% [4.6, 5.2] / 8.6% [8.2, 9.0] (+3.7 pp) | 6.8% [6.5, 7.2] / 7.1% [6.8, 7.5] (+0.3 pp) |
+| + 12 head convs and their producers FP16 (`--trt-keep-input compute`) | n −1.81 / −2.76; s −1.54 / −2.27 | 2.7% [2.5, 2.9] / 4.6% [4.3, 4.9] (+1.9 pp) | 3.6% [3.4, 3.9] / 4.4% [4.1, 4.6] (+0.8 pp) |
+| subset, same GPU (2026-12-11), for comparison | | 4.7 / 8.9 (+4.2); fix 2.5 / 4.6 (+2.1) | 7.2 / 6.6 (−0.6); fix 3.7 / 4.2 (+0.5) |
+
+Runs: n `runs/2026-12-14_phase2-yolo26n-full_144721` / `phase3s-…_151103`; n fix `_151416` / `_152720`;
+s `phase2-yolo26s-full_153038` / `_154759`; s fix `_155112` / `_160841`.
+- FP32 references reproduce the paper's full-val AP (n 0.4090 / 0.4027; s 0.4849 / 0.4772).
+- **YOLO26n**: +3.7 pp under TensorRT's own calibration (CPU-simulated ORT MinMax: +4.9 pp). The fix halves both heads' losses.
+- **YOLO26s**: the tie is real on full val (intervals overlap); the NMS head is damaged as traced on 2026-12-10 (runner-up
+  Δtop-2 −0.088, as on the subset). With the fix a small penalty remains, now with non-overlapping intervals (+0.8 pp).
+- Paper §3.5 gets a full-val table; §4's cost/accuracy sentence now cites full val; §5 limitation updated. Draft v1.0-rc4.
+
+**Incident (no results affected).** While disk space was being freed (17 GB → 108 GB free), the project `.venv` and `~/.cache` were
+removed mid-run. The n all-INT8 seed-2 step died on `import torchvision`; its half-written dump was moved to
+`<run>/dumps_partial/` (not deleted, §6) and the run resumed with `RESUME_n_int8=...` (new in the script; phase2 `--resume`
+kept fp32/s0/s1). The other three arms failed at start (no interpreter) and were rerun from scratch. `.venv` was rebuilt with
+uv from `requirements.lock` + `tensorrt-cu12{,-libs,-bindings}==10.15.1.29 --no-deps`: same versions (torch 2.14.1+cu126, ORT
+1.32.0, Ultralytics 8.4.220, numpy 2.4.6); 73 tests pass. The resumed seed-2 ΔAP (−2.07 / −3.44) is in line with seeds 0–1.
+Log of the first attempt: `trt_fullval_1.log` (not committed).
