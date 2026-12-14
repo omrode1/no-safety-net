@@ -1,0 +1,19 @@
+{
+  "runtime": "tensorrt 10.15.1.29",
+  "mode": "cal",
+  "source": "yolo26s_rawheads_fp32.onnx",
+  "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "tf32": false,
+  "calibrator": "MinMax",
+  "seed": 2,
+  "n_calib": 512,
+  "flags": [
+    "INT8",
+    "FP16"
+  ],
+  "keep_float": null,
+  "keep_dtype": "fp16",
+  "keep_input": false,
+  "kept_layers": [],
+  "input_producers_kept": []
+}
