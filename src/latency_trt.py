@@ -98,11 +98,23 @@ def main() -> None:
     ap.add_argument("--rounds", type=int, default=9)
     ap.add_argument("--iters", type=int, default=200)
     ap.add_argument("--warmup", type=int, default=50)
+    ap.add_argument("--settings", nargs="+", default=list(SETTINGS), choices=list(SETTINGS),
+                    help="engines to build here (int8 is the ratio baseline and is always built)")
+    ap.add_argument("--extra", nargs="*", default=[], metavar="SIZE:NAME=ENGINE",
+                    help="also time an existing engine, e.g. n:mo_shipped=runs/<phase2 run>/models/<tag>.engine "
+                         "(ModelOpt engines from phase2 --quantizer modelopt; their build recipe is next to them)")
     a = ap.parse_args()
+    settings = {k: SETTINGS[k] for k in SETTINGS if k in a.settings or k == "int8"}
+    extras: dict[str, dict[str, Path]] = {}
+    for e in a.extra:
+        size, rest = e.split(":", 1)
+        name, path = rest.split("=", 1)
+        extras.setdefault(size, {})[name] = Path(path)
 
     run = new_run_dir("latency-trt")
     write_env(run, {"phase": "latency-trt", **vars(a), "tensorrt": trt.__version__, "gpu_start": gpu_state(),
-                    "batch": 1, "input": "1x3x640x640 fp32, GPU-resident", "settings": SETTINGS})
+                    "batch": 1, "input": "1x3x640x640 fp32, GPU-resident", "settings": settings,
+                    "extra_engines": {s: {k: str(v) for k, v in d.items()} for s, d in extras.items()}})
     print("run dir:", run, flush=True)
     (run / "models").mkdir()
     out: dict = {}
@@ -114,7 +126,7 @@ def main() -> None:
 
             export_onnx(load_rawheads(str(WEIGHTS / f"yolo26{size}.pt")), onnx)
         engines = {}
-        for name, kw in SETTINGS.items():
+        for name, kw in settings.items():
             p = run / "models" / f"yolo26{size}_{name}.engine"
             print(f"building yolo26{size} {name} ...", flush=True)
             try:
@@ -130,6 +142,9 @@ def main() -> None:
                 build_engine(onnx, p, **kw)
                 built[f"{size}_{name}"] = kw
             engines[name] = Engine(p)
+        for name, p in extras.get(size, {}).items():
+            engines[name] = Engine(p)
+            built[f"{size}_{name}"] = {"existing_engine": str(p)}
         rounds: dict[str, list[float]] = {k: [] for k in engines}
         for r in range(a.rounds):
             order = list(engines) if r % 2 == 0 else list(engines)[::-1]

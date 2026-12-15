@@ -45,7 +45,7 @@ def int8_tag(cfg: dict, seed: int) -> str:
     kf = f"_kf{cfg['kf_tag']}" if cfg.get("keep_float") else ""
     kf += f"_sym{cfg['sym_tag']}" if cfg.get("sym_tensors") else ""
     kf += "_ncout" if cfg.get("no_conv_out") else ""
-    kf += {"ort": "", "nncf": "_nncf", "nncf-ov": "_nncfov", "trt": "_trtcal"}[cfg.get("quantizer", "ort")]
+    kf += {"ort": "", "nncf": "_nncf", "nncf-ov": "_nncfov", "trt": "_trtcal", "modelopt": "_mo"}[cfg.get("quantizer", "ort")]
     return f"int8_{cfg['method']}_n{cfg['n_calib']}_{cfg['act']}{pt}{wb}{kf}{'_fout' if cfg['out_float'] else ''}_s{seed}"
 
 
@@ -94,6 +94,14 @@ def run_step(run: Path, cfg: dict, name: str) -> None:
                 from src.quantize_nncf import quantize_nncf_ov
 
                 recipe = quantize_nncf_ov(fp32, model, seed=seed, n_calib=cfg["n_calib"])
+            elif cfg.get("quantizer") == "modelopt":  # Ultralytics' TensorRT 11 recipe, in its own venv (quantize_modelopt.py)
+                mo_py = ROOT / ".venv-modelopt" / "bin" / "python"
+                cmd = [str(mo_py), "-m", "src.quantize_modelopt", str(fp32), str(model), "--seed", str(seed),
+                       "--n-calib", str(cfg["n_calib"]), "--method", {"minmax": "max", "entropy": "entropy"}[cfg["method"]]]
+                if cfg.get("keep_float"):
+                    cmd += ["--exclude", cfg["keep_float"]]
+                subprocess.run(cmd, cwd=ROOT, check=True)
+                recipe = json.loads(Path(str(model) + ".json").read_text())
             elif cfg.get("quantizer", "ort") == "nncf":  # second toolchain (src/quantize_nncf.py)
                 from src.quantize_nncf import quantize_nncf
 
@@ -120,7 +128,7 @@ def run_step(run: Path, cfg: dict, name: str) -> None:
 
                 engine = models / f"{tag}.engine"
                 if not engine.exists():
-                    recipe["trt"] = build_engine(model, engine, "qdq")
+                    recipe["trt"] = build_engine(model, engine, "strong" if cfg.get("quantizer") == "modelopt" else "qdq")
                 runner = TrtRunner(engine)
             else:
                 runner = OvRunner(model) if exec_ == "ov" else OrtRunner(model, exec_)
@@ -174,7 +182,7 @@ def main() -> None:
     ap.add_argument("--split", choices=["subset500", "full"], default="subset500")
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     ap.add_argument("--exec", nargs="+", default=["emu", "real"], choices=["emu", "real", "ov", "trt"])
-    ap.add_argument("--quantizer", default="ort", choices=["ort", "nncf", "nncf-ov", "trt"],
+    ap.add_argument("--quantizer", default="ort", choices=["ort", "nncf", "nncf-ov", "trt", "modelopt"],
                     help="PTQ toolchain ('trt': TensorRT's own MinMax calibration; needs --exec trt)")
     ap.add_argument("--method", default="minmax", choices=["minmax", "entropy", "percentile"])
     ap.add_argument("--n-calib", type=int, default=512)

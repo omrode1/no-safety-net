@@ -38,7 +38,10 @@ def _logger():
 def build_engine(onnx_path: Path, engine_path: Path, mode: str, seed: int = 0, n_calib: int = 512,
                  keep_float: str | None = None, keep_dtype: str = "fp16", keep_input: bool | str = False) -> dict:
     """mode: 'fp32' | 'fp16' (FP16 flag only: the usual GPU deployment baseline, used by src/latency_trt.py)
-    | 'qdq' (explicit, from a QDQ model) | 'cal' (implicit MinMax calibration). Returns a recipe."""
+    | 'qdq' (explicit, from a QDQ model) | 'cal' (implicit MinMax calibration)
+    | 'strong' (strongly typed network from a QDQ model whose float parts carry their own types, e.g. ModelOpt's FP16
+      islands: every tensor keeps the type the ONNX gives it and no precision flag is set, which is how TensorRT 11
+      builds Ultralytics' INT8 export; src/quantize_modelopt.py). Returns a recipe."""
     import tensorrt as trt
     import torch
 
@@ -47,7 +50,7 @@ def build_engine(onnx_path: Path, engine_path: Path, mode: str, seed: int = 0, n
 
     log = _logger()
     builder = trt.Builder(log)
-    network = builder.create_network(0)
+    network = builder.create_network(1 << int(trt.NetworkDefinitionCreationFlag.STRONGLY_TYPED) if mode == "strong" else 0)
     parser = trt.OnnxParser(network, log)
     if not parser.parse_from_file(str(onnx_path)):
         raise RuntimeError("; ".join(str(parser.get_error(i)) for i in range(parser.num_errors)))
@@ -68,6 +71,8 @@ def build_engine(onnx_path: Path, engine_path: Path, mode: str, seed: int = 0, n
         recipe["flags"] = ["FP16"]
     elif mode == "qdq":
         config.set_flag(trt.BuilderFlag.INT8)  # explicit Q/DQ; harmless if TensorRT infers it
+    elif mode == "strong":
+        recipe["flags"] = ["STRONGLY_TYPED"]
     elif mode == "cal":
         names = calib_names(seed, n_calib)
 
