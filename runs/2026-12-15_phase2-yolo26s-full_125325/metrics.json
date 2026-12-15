@@ -1,0 +1,344 @@
+{
+  "configs": {
+    "fp32": {
+      "precision": "fp32",
+      "o2m": {
+        "AP": 0.48487577898574896,
+        "AP50": 0.654868902034195,
+        "AP75": 0.5253233742489766,
+        "APs": 0.30838681169598575,
+        "APm": 0.5303190616795045,
+        "APl": 0.6547280421613529,
+        "AR1": 0.37318149613773227,
+        "AR10": 0.6200915405439713,
+        "AR100": 0.6743195895018016,
+        "ARs": 0.4967301569398606,
+        "ARm": 0.7331749603254657,
+        "ARl": 0.8310283281039184
+      },
+      "o2o": {
+        "AP": 0.4771736923348661,
+        "AP50": 0.6432179154754937,
+        "AP75": 0.5198051415703586,
+        "APs": 0.302347472691965,
+        "APm": 0.5235341924917842,
+        "APl": 0.642427006285311,
+        "AR1": 0.3695273272980522,
+        "AR10": 0.6207493967616119,
+        "AR100": 0.6834170735940439,
+        "ARs": 0.5070253645581517,
+        "ARm": 0.7386869185343986,
+        "ARl": 0.8340919185575265
+      },
+      "images_with_no_dets": {
+        "o2m": 1,
+        "o2o": 2
+      },
+      "seconds": 380.2,
+      "dAP": {
+        "o2m": 0.0,
+        "o2o": 0.0
+      }
+    },
+    "int8_entropy_n512_s8_kfheadout_mo_s0_trt": {
+      "precision": "int8",
+      "exec": "trt",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "toolchain": "nvidia-modelopt 0.49.0",
+        "seed": 0,
+        "n_calib": 512,
+        "calibration_method": "entropy",
+        "calibration_eps": [
+          "cpu"
+        ],
+        "nodes_to_exclude": "^/(one2one_)?cv[23][.][0-9]/(one2one_)?cv[23][.][0-9][.]2/Conv$",
+        "excluded_convs": [
+          "/cv2.0/cv2.0.2/Conv",
+          "/cv2.1/cv2.1.2/Conv",
+          "/cv2.2/cv2.2.2/Conv",
+          "/cv3.0/cv3.0.2/Conv",
+          "/cv3.1/cv3.1.2/Conv",
+          "/cv3.2/cv3.2.2/Conv",
+          "/one2one_cv2.0/one2one_cv2.0.2/Conv",
+          "/one2one_cv2.1/one2one_cv2.1.2/Conv",
+          "/one2one_cv2.2/one2one_cv2.2.2/Conv",
+          "/one2one_cv3.0/one2one_cv3.0.2/Conv",
+          "/one2one_cv3.1/one2one_cv3.1.2/Conv",
+          "/one2one_cv3.2/one2one_cv3.2.2/Conv"
+        ],
+        "high_precision_dtype": "fp16 (ModelOpt default)",
+        "recipe": "Ultralytics 8.4.220 utils/export/engine.py::modelopt_quantize_onnx, on the raw-heads graph",
+        "op_counts": {
+          "Cast": 13,
+          "Constant": 60,
+          "QuantizeLinear": 242,
+          "DequantizeLinear": 242,
+          "Conv": 126,
+          "Sigmoid": 105,
+          "Mul": 123,
+          "Shape": 8,
+          "Gather": 8,
+          "Add": 28,
+          "Div": 8,
+          "Slice": 16,
+          "Concat": 19,
+          "MaxPool": 6,
+          "Split": 3,
+          "Reshape": 6,
+          "Transpose": 4,
+          "MatMul": 4,
+          "Softmax": 2,
+          "Resize": 2
+        },
+        "trt": {
+          "runtime": "tensorrt 10.15.1.29",
+          "mode": "strong",
+          "source": "int8_entropy_n512_s8_kfheadout_mo_s0.onnx",
+          "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+          "tf32": false,
+          "flags": [
+            "STRONGLY_TYPED"
+          ]
+        }
+      },
+      "o2m": {
+        "AP": 0.47712159017668637,
+        "AP50": 0.6468241669832214,
+        "AP75": 0.519027038432015,
+        "APs": 0.2983304027162876,
+        "APm": 0.519939649878664,
+        "APl": 0.6458994585246007,
+        "AR1": 0.36722856983735097,
+        "AR10": 0.6126599774301034,
+        "AR100": 0.6690487054357993,
+        "ARs": 0.4894238652852661,
+        "ARm": 0.7224417698225389,
+        "ARl": 0.8334642367025478
+      },
+      "o2o": {
+        "AP": 0.446336609541284,
+        "AP50": 0.6043404858363461,
+        "AP75": 0.48794472909080305,
+        "APs": 0.28645458906753435,
+        "APm": 0.4888889029302294,
+        "APl": 0.5961921222074205,
+        "AR1": 0.359200809818916,
+        "AR10": 0.6058677689818305,
+        "AR100": 0.6772720852363533,
+        "ARs": 0.49732432467134013,
+        "ARm": 0.741753421163431,
+        "ARl": 0.8222884121735222
+      },
+      "images_with_no_dets": {
+        "o2m": 0,
+        "o2o": 0
+      },
+      "seconds": 126.1,
+      "dAP": {
+        "o2m": -0.00775418880906259,
+        "o2o": -0.030837082793582105
+      }
+    },
+    "int8_entropy_n512_s8_kfheadout_mo_s1_trt": {
+      "precision": "int8",
+      "exec": "trt",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "toolchain": "nvidia-modelopt 0.49.0",
+        "seed": 1,
+        "n_calib": 512,
+        "calibration_method": "entropy",
+        "calibration_eps": [
+          "cpu"
+        ],
+        "nodes_to_exclude": "^/(one2one_)?cv[23][.][0-9]/(one2one_)?cv[23][.][0-9][.]2/Conv$",
+        "excluded_convs": [
+          "/cv2.0/cv2.0.2/Conv",
+          "/cv2.1/cv2.1.2/Conv",
+          "/cv2.2/cv2.2.2/Conv",
+          "/cv3.0/cv3.0.2/Conv",
+          "/cv3.1/cv3.1.2/Conv",
+          "/cv3.2/cv3.2.2/Conv",
+          "/one2one_cv2.0/one2one_cv2.0.2/Conv",
+          "/one2one_cv2.1/one2one_cv2.1.2/Conv",
+          "/one2one_cv2.2/one2one_cv2.2.2/Conv",
+          "/one2one_cv3.0/one2one_cv3.0.2/Conv",
+          "/one2one_cv3.1/one2one_cv3.1.2/Conv",
+          "/one2one_cv3.2/one2one_cv3.2.2/Conv"
+        ],
+        "high_precision_dtype": "fp16 (ModelOpt default)",
+        "recipe": "Ultralytics 8.4.220 utils/export/engine.py::modelopt_quantize_onnx, on the raw-heads graph",
+        "op_counts": {
+          "Cast": 13,
+          "Constant": 60,
+          "QuantizeLinear": 242,
+          "DequantizeLinear": 242,
+          "Conv": 126,
+          "Sigmoid": 105,
+          "Mul": 123,
+          "Shape": 8,
+          "Gather": 8,
+          "Add": 28,
+          "Div": 8,
+          "Slice": 16,
+          "Concat": 19,
+          "MaxPool": 6,
+          "Split": 3,
+          "Reshape": 6,
+          "Transpose": 4,
+          "MatMul": 4,
+          "Softmax": 2,
+          "Resize": 2
+        },
+        "trt": {
+          "runtime": "tensorrt 10.15.1.29",
+          "mode": "strong",
+          "source": "int8_entropy_n512_s8_kfheadout_mo_s1.onnx",
+          "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+          "tf32": false,
+          "flags": [
+            "STRONGLY_TYPED"
+          ]
+        }
+      },
+      "o2m": {
+        "AP": 0.4745988450920292,
+        "AP50": 0.6441796540550817,
+        "AP75": 0.5158951830303203,
+        "APs": 0.29801138482366785,
+        "APm": 0.5191417158086372,
+        "APl": 0.6399974294735301,
+        "AR1": 0.3663587671319647,
+        "AR10": 0.6139485993084994,
+        "AR100": 0.6675534527294495,
+        "ARs": 0.4879971753420053,
+        "ARm": 0.7227004895921383,
+        "ARl": 0.8356017299227319
+      },
+      "o2o": {
+        "AP": 0.4463873161114123,
+        "AP50": 0.6058840259249324,
+        "AP75": 0.48677914182744964,
+        "APs": 0.2865720181078795,
+        "APm": 0.5078830076596335,
+        "APl": 0.5858805492637286,
+        "AR1": 0.35765419492262895,
+        "AR10": 0.6080528841655167,
+        "AR100": 0.6735200527320698,
+        "ARs": 0.49497490788668275,
+        "ARm": 0.7330215018626656,
+        "ARl": 0.8302722086108472
+      },
+      "images_with_no_dets": {
+        "o2m": 1,
+        "o2o": 1
+      },
+      "seconds": 127.6,
+      "dAP": {
+        "o2m": -0.010276933893719753,
+        "o2o": -0.030786376223453815
+      }
+    },
+    "int8_entropy_n512_s8_kfheadout_mo_s2_trt": {
+      "precision": "int8",
+      "exec": "trt",
+      "recipe": {
+        "source": "yolo26s_rawheads_fp32.onnx",
+        "toolchain": "nvidia-modelopt 0.49.0",
+        "seed": 2,
+        "n_calib": 512,
+        "calibration_method": "entropy",
+        "calibration_eps": [
+          "cpu"
+        ],
+        "nodes_to_exclude": "^/(one2one_)?cv[23][.][0-9]/(one2one_)?cv[23][.][0-9][.]2/Conv$",
+        "excluded_convs": [
+          "/cv2.0/cv2.0.2/Conv",
+          "/cv2.1/cv2.1.2/Conv",
+          "/cv2.2/cv2.2.2/Conv",
+          "/cv3.0/cv3.0.2/Conv",
+          "/cv3.1/cv3.1.2/Conv",
+          "/cv3.2/cv3.2.2/Conv",
+          "/one2one_cv2.0/one2one_cv2.0.2/Conv",
+          "/one2one_cv2.1/one2one_cv2.1.2/Conv",
+          "/one2one_cv2.2/one2one_cv2.2.2/Conv",
+          "/one2one_cv3.0/one2one_cv3.0.2/Conv",
+          "/one2one_cv3.1/one2one_cv3.1.2/Conv",
+          "/one2one_cv3.2/one2one_cv3.2.2/Conv"
+        ],
+        "high_precision_dtype": "fp16 (ModelOpt default)",
+        "recipe": "Ultralytics 8.4.220 utils/export/engine.py::modelopt_quantize_onnx, on the raw-heads graph",
+        "op_counts": {
+          "Cast": 13,
+          "Constant": 60,
+          "QuantizeLinear": 242,
+          "DequantizeLinear": 242,
+          "Conv": 126,
+          "Sigmoid": 105,
+          "Mul": 123,
+          "Shape": 8,
+          "Gather": 8,
+          "Add": 28,
+          "Div": 8,
+          "Slice": 16,
+          "Concat": 19,
+          "MaxPool": 6,
+          "Split": 3,
+          "Reshape": 6,
+          "Transpose": 4,
+          "MatMul": 4,
+          "Softmax": 2,
+          "Resize": 2
+        },
+        "trt": {
+          "runtime": "tensorrt 10.15.1.29",
+          "mode": "strong",
+          "source": "int8_entropy_n512_s8_kfheadout_mo_s2.onnx",
+          "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+          "tf32": false,
+          "flags": [
+            "STRONGLY_TYPED"
+          ]
+        }
+      },
+      "o2m": {
+        "AP": 0.4752619470682553,
+        "AP50": 0.6455046691061461,
+        "AP75": 0.5161343719821535,
+        "APs": 0.29956692972249954,
+        "APm": 0.5208508013253904,
+        "APl": 0.6395500566941941,
+        "AR1": 0.36708253598210094,
+        "AR10": 0.6142036842112446,
+        "AR100": 0.6690166490284617,
+        "ARs": 0.48847872120603664,
+        "ARm": 0.7269607811645704,
+        "ARl": 0.8376106926868948
+      },
+      "o2o": {
+        "AP": 0.4451729381639752,
+        "AP50": 0.6050096762004046,
+        "AP75": 0.4848519466844957,
+        "APs": 0.2864050856447485,
+        "APm": 0.508819782392422,
+        "APl": 0.5818331533816719,
+        "AR1": 0.3563116975762771,
+        "AR10": 0.606814917021516,
+        "AR100": 0.6736068162695085,
+        "ARs": 0.49239093606738316,
+        "ARm": 0.733707845266517,
+        "ARl": 0.8293880416974385
+      },
+      "images_with_no_dets": {
+        "o2m": 1,
+        "o2o": 1
+      },
+      "seconds": 142.9,
+      "dAP": {
+        "o2m": -0.009613831917493654,
+        "o2o": -0.03200075417089093
+      }
+    }
+  }
+}

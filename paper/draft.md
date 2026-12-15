@@ -274,32 +274,34 @@ unchanged in 8.4.239) is ModelOpt's defaults: Entropy ranges, FP16 for every unq
 and the head's bare output convolutions excluded from quantization. On our two-head graph that exclusion is exactly the
 12 head output convolutions of §4, so Ultralytics already ships fix 2 on this path. We reproduced the call (ModelOpt 0.49.0,
 same arguments, our 512 calibration images) and built the Q/DQ models strongly typed on TensorRT 10.15, the way TensorRT 11
-builds them, on the RTX 3050 (500 images, 3 seeds).
+builds them, on the RTX 3050 (full val2017, 3 seeds).
 
-<!-- TODO(full val): replace with full val2017 numbers (scripts/run_modelopt.sh SPLIT=full) and the TensorRT 11.5 check of Ultralytics' own export (src/ul_shipped_check.py). -->
-<!-- caption: Ultralytics' TensorRT 11 INT8 recipe (ModelOpt Entropy, FP16 fallback) reproduced on TensorRT 10.15, strongly typed (500 images, 3 seeds, RTX 3050), with and without its head exclusion and with the one-to-one class branch also excluded. -->
-| | ΔAP NMS / NMS-free | objects lost, NMS / NMS-free | duplicates per image, NMS-free (FP32 → INT8) |
+<!-- TODO(trt11): add the TensorRT 11.5 check of Ultralytics' own export and val (src/ul_shipped_check.py). -->
+<!-- caption: Ultralytics' TensorRT 11 INT8 recipe (ModelOpt Entropy, FP16 fallback) reproduced on TensorRT 10.15, strongly typed (full val2017, 3 seeds, RTX 3050): as shipped, and with the one-to-one class branch also excluded. TensorRT's own MinMax calibration (§3.5 setting ii) for reference. -->
+| full val | ΔAP NMS / NMS-free | objects lost, NMS / NMS-free [95% CI] | duplicates per image, NMS-free (FP32 → INT8) |
 |---|---|---|---|
-| YOLO26n TensorRT MinMax (§3.5 setting ii, for reference) | −2.30 / −4.00 | 4.7% / 8.9% | — |
-| YOLO26n ModelOpt, no exclusion | −2.08 / −2.26 | 2.5% / 4.4% | 0.30 → 0.58 |
-| YOLO26n ModelOpt, as shipped (12 head convs in FP16) | −1.97 / −2.17 | 2.4% / 3.3% [2.6, 4.0] | 0.30 → **0.62** |
-| YOLO26n ModelOpt, + one-to-one class branch in FP16 | −2.01 / **−1.16** | 2.3% / 2.7% [2.2, 3.4] | 0.30 → 0.34 |
-| YOLO26s ModelOpt, no exclusion | −1.90 / −3.03 | 3.5% / 4.3% | 0.25 → 0.40 |
-| YOLO26s ModelOpt, as shipped | −1.48 / −2.58 | 2.4% / 3.7% [2.9, 4.5] | 0.25 → **0.46** |
-| YOLO26s ModelOpt, + one-to-one class branch in FP16 | −1.49 / **−1.00** | 2.3% / 2.5% [1.9, 3.2] | 0.25 → 0.22 |
+| YOLO26n TensorRT MinMax (§3.5, for reference) | −2.06 / −3.49 | 4.9% / 8.6% | — |
+| YOLO26n ModelOpt, as shipped (12 head convs in FP16) | −0.96 / **−2.21** | 2.4% / 2.9% [2.7, 3.1] | 0.32 → **0.61** |
+| YOLO26n ModelOpt, + one-to-one class branch in FP16 | −0.98 / −1.04 | 2.4% / 2.4% [2.2, 2.6] | 0.32 → 0.31 |
+| YOLO26s TensorRT MinMax (§3.5, for reference) | −2.65 / −3.25 | 6.8% / 7.1% | — |
+| YOLO26s ModelOpt, as shipped | −0.92 / **−3.12** | 2.1% / 3.4% [3.2, 3.7] | 0.24 → **0.49** |
+| YOLO26s ModelOpt, + one-to-one class branch in FP16 | −0.93 / −0.91 | 2.1% / 2.5% [2.3, 2.7] | 0.24 → 0.25 |
 
-ModelOpt's Entropy is a much better calibrator than TensorRT's MinMax: YOLO26n's NMS-free head loses 3.3% of objects instead of
-8.9%, and the confidence drop of §3.1 is mostly gone. But it fails the way Entropy fails in ORT. Duplicates double on the
-NMS-free head (+0.32 per image [+0.24, +0.40] on YOLO26n, +0.21 [+0.13, +0.29] on YOLO26s) as the runner-up's score rises
-(+0.022 [+0.019, +0.025] on YOLO26n), while the NMS head is unaffected (+0.02, CI includes 0) because NMS removes the extras.
-The shipped head exclusion lowers objects lost but not the leak (+0.32 with it, +0.28 without). Also excluding the one-to-one
-class branch (15 convolutions, `one2one_cv3`) stops the leak on both models (+0.04 [−0.02, +0.09] and −0.03 [−0.08, +0.03]),
-removes the runner-up's rise (−0.000), and halves the NMS-free head's AP loss (YOLO26n −2.17 → −1.16, YOLO26s −2.58 → −1.00),
-leaving it smaller than the NMS head's. This is the recipe for end-to-end TensorRT deployment, where nothing removes
-duplicates, so we reported it with the proposed exclusion (ultralytics#27751). The extra exclusion costs 4% (n) and 7% (s)
-of latency over the shipped recipe on TensorRT 10.15; there, ModelOpt's Q/DQ graphs run about 30% slower than TensorRT's own
-INT8, so these are not Ultralytics' TensorRT 11 speeds. Run directories: NOTES 2026-12-14
-(`runs/2026-12-14_phase2-yolo26n-subset500_172911` and siblings; latency `runs/2026-12-14_latency-trt_191856`).
+ModelOpt's Entropy is a much better calibrator than TensorRT's MinMax: it halves the NMS head's AP loss, YOLO26n's NMS-free
+head loses 2.9% of objects instead of 8.6%, and the confidence drop of §3.1 is mostly gone. But on the NMS-free head it fails
+the way Entropy fails in ORT. Duplicates double (+0.29 per image [+0.27, +0.32] on YOLO26n, +0.25 [+0.22, +0.27] on YOLO26s)
+as the runner-up's score rises (+0.023 [+0.022, +0.025] and +0.022 [+0.021, +0.024]), and the NMS-free head loses 2.3× (n)
+and 3.4× (s) the NMS head's AP. The NMS head gains few duplicates (+0.03 and +0.01), because NMS removes the extras. On the
+500-image subset the shipped head exclusion lowered objects lost but not the leak (+0.32 with it, +0.28 without; NOTES
+2026-12-14). Also excluding the one-to-one class branch (15 convolutions, `one2one_cv3`) stops the leak on both models
+(−0.01 [−0.03, +0.01] and +0.01 [−0.01, +0.03]), removes the runner-up's rise (≈ 0), and brings the NMS-free head's AP loss
+level with the NMS head's (YOLO26n −2.21 → −1.04 vs −0.98; YOLO26s −3.12 → −0.91 vs −0.93), with the NMS head unchanged.
+This is the recipe for end-to-end TensorRT deployment, where nothing removes duplicates, so we reported it with the proposed
+exclusion (ultralytics#27751). The extra exclusion costs 4% (n) and 7% (s) of latency over the shipped recipe on TensorRT
+10.15; there, ModelOpt's Q/DQ graphs run about 30% slower than TensorRT's own INT8, so these are not Ultralytics' TensorRT 11
+speeds (`runs/2026-12-14_latency-trt_191856`). Runs (phase2 / phase3): n shipped `runs/2026-12-15_phase2-yolo26n-full_122736`
+/ `phase3s-…_124956`, n fix `_133019` / `_135142`; s shipped `phase2-yolo26s-full_125325` / `_132648`, s fix `_135501` /
+`_142758`.
 
 ## 4. Three cheap fixes
 
@@ -356,7 +358,7 @@ relevant ones.
 - Percentile and Entropy calibration (§3.6) were run on the 500-image subset only (Percentile on nano only; YOLO26s Entropy
   without the fix on one seed), and the fixes of §4 were tested under MinMax only, except the class-branch fix, also tested
   under Entropy. Ultralytics' ModelOpt recipe (§3.6) was reproduced with our calibration loader on a two-head graph, built on
-  TensorRT 10.15 strongly typed (not TensorRT 11), on the 500-image subset.
+  TensorRT 10.15 strongly typed (not TensorRT 11); its no-exclusion arm was run on the 500-image subset only.
 - Mechanism analyses use a 500-image subset; the subset under-resolved YOLOv10n's small penalty, which full val revealed.
 - OpenVINO's INT8 runtime damaged the one-to-many *box* branch (YOLO26n NMS head −13.5 AP), so it could not be used for the head
   comparison. Its ONNX frontend also mis-executed NNCF's QDQ model (AP ≈ 0). Both are recorded as toolchain effects.
@@ -414,7 +416,7 @@ contributed to Ultralytics by this paper's author (ultralytics#27450).
 ## 7. Reproducibility
 
 Code and run metadata: this repository. Every number cites a `runs/` directory; milestone tags pin the code (`full-val`, `cls-branch`,
-`margin-analysis`, `toolchains`, `cls-branch-s`, `out-float`, `headline-figure`, `latency-fixes`, `tensorrt`, `trt-headrule`, `calib-methods`, `entropy-clsbranch`, `entropy-clsbranch-s`, `trt-s`, `trt-trace-26s`, `trt-latency`, `trt-fullval`). Prediction dumps are kept locally (59 GB) and can be
+`margin-analysis`, `toolchains`, `cls-branch-s`, `out-float`, `headline-figure`, `latency-fixes`, `tensorrt`, `trt-headrule`, `calib-methods`, `entropy-clsbranch`, `entropy-clsbranch-s`, `trt-s`, `trt-trace-26s`, `trt-latency`, `trt-fullval`, `modelopt-fullval`). Prediction dumps are kept locally (59 GB) and can be
 regenerated with `src/phase2.py`; all metrics are recomputable from them with `src/phase3.py` / `src/phase3_stream.py`.
 
 ## Appendix A. RF-DETR nano
