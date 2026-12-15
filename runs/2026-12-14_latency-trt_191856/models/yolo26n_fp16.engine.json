@@ -1,0 +1,10 @@
+{
+  "runtime": "tensorrt 10.15.1.29",
+  "mode": "fp16",
+  "source": "yolo26n_rawheads_fp32.onnx",
+  "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "tf32": false,
+  "flags": [
+    "FP16"
+  ]
+}

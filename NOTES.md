@@ -1145,3 +1145,59 @@ kept fp32/s0/s1). The other three arms failed at start (no interpreter) and were
 uv from `requirements.lock` + `tensorrt-cu12{,-libs,-bindings}==10.15.1.29 --no-deps`: same versions (torch 2.14.1+cu126, ORT
 1.32.0, Ultralytics 8.4.220, numpy 2.4.6); 73 tests pass. The resumed seed-2 ΔAP (−2.07 / −3.44) is in line with seeds 0–1.
 Log of the first attempt: `trt_fullval_1.log` (not committed).
+
+## 2026-12-14 · Ultralytics' current TensorRT INT8 recipe (ModelOpt Entropy) · far fewer objects lost, but duplicates double on the NMS-free head; the class-branch fix stops it
+
+Why: since 8.4.217 Ultralytics' TensorRT 11 INT8 export quantizes the ONNX with NVIDIA ModelOpt (paper §3.6 called it
+untested). Read from the installed 8.4.220 (`utils/export/engine.py::modelopt_quantize_onnx`): ModelOpt defaults, i.e.
+**Entropy** calibration and FP16 for every unquantized node, calibration on CPU over ~500 images, and
+`nodes_to_exclude` = the head's bare output convs (+ DFL, absent in YOLO26). On our raw-heads graph that exclusion is exactly
+the 12 HEADOUT convs (both heads), i.e. **Ultralytics already ships our §4 fix in this path**. New `src/quantize_modelopt.py`
+reproduces the call on our graph (in `.venv-modelopt`: nvidia-modelopt 0.49.0, same torch; ModelOpt pins its own onnx and
+onnxruntime-gpu, so it stays out of `.venv`). Engines are built **strongly typed** on TensorRT 10.15 (new `src/trt.py`
+mode 'strong'), which is how TensorRT 11 builds them. `scripts/run_modelopt.sh`, 500 images, 3 seeds, RTX 3050.
+
+| | objects lost NMS / NMS-free [95% CI] | dupes/img NMS-free, FP32 → INT8 | ΔAP NMS / NMS-free |
+|---|---|---|---|
+| YOLO26n, shipped recipe (12 head convs FP16) | 2.4% / 3.3% [2.6, 4.0] | 0.30 → 0.62 (+0.32 [+0.24, +0.40]) | −1.97 / −2.17 |
+| YOLO26n, no exclusion | 2.5% / 4.4% | 0.30 → 0.58 (+0.28) | −2.08 / −2.26 |
+| YOLO26n, + one-to-one class branch FP16 (24 convs) | 2.3% / 2.7% [2.2, 3.4] | 0.30 → 0.34 (+0.04 [−0.02, +0.09]) | −2.01 / **−1.16** |
+| YOLO26n, TensorRT's own MinMax calibration (2026-12-11) | 4.7% / 8.9% | — | −2.30 / −4.00 |
+| YOLO26s, shipped recipe | 2.4% / 3.7% [2.9, 4.5] | 0.25 → 0.46 (+0.21 [+0.13, +0.29]) | −1.48 / −2.58 |
+| YOLO26s, no exclusion | 3.5% / 4.3% | 0.25 → 0.40 (+0.15) | −1.90 / −3.03 |
+| YOLO26s, + one-to-one class branch FP16 | 2.3% / 2.5% [1.9, 3.2] | 0.25 → 0.22 (−0.03 [−0.08, +0.03]) | −1.49 / **−1.00** |
+
+Runs (phase2 / phase3): n shipped `2026-12-14_phase2-yolo26n-subset500_172911` / `phase3-…_174201`; n no-excl `_174252` /
+`_175556`; n o2ocls `_184319` / `_185540`; s shipped `phase2-yolo26s-subset500_175647` / `_181904`; s no-excl `_181954` /
+`_184145`; s o2ocls `_185630` / `_191710`.
+- **ModelOpt Entropy loses far fewer objects** than TensorRT's own MinMax calibration (n NMS-free 3.3% vs 8.9%); the
+  one-to-one confidence drop of the paper is mostly absent (Δgap −0.04 vs the paper's large drops).
+- **But it fails the way §3.6 found Entropy fails in ORT: duplicates leak through the NMS-free head** (n +0.32/img,
+  doubling; s +0.21), with the runner-up's score rising (Δtop-2 +0.02), while the NMS head is untouched (+0.02, NMS removes
+  them). This is the recipe Ultralytics ships for end-to-end (NMS-free) TensorRT deployment, where nothing removes them.
+- **The shipped 12-conv exclusion does not stop the leak** (+0.32 with vs +0.28 without); it lowers objects lost (s: NMS
+  head 3.5% → 2.4%).
+- **Also excluding the one-to-one class branch (15 convs) stops it on both models** (CIs include 0), as in ORT (§3.6),
+  cuts objects lost further, and halves the NMS-free ΔAP (n −2.17 → −1.16, s −2.58 → −1.00).
+
+**Latency** (`runs/2026-12-14_latency-trt_191856`, new `latency_trt --settings/--extra` times the phase2 seed-0 engines; TensorRT 10.15
+strongly typed, RTX 3050, ms, ratio to TensorRT-calibrated all-INT8):
+
+| | FP16 | all-INT8 (TRT cal) | ModelOpt shipped | ModelOpt no excl. | ModelOpt + o2o class branch |
+|---|---|---|---|---|---|
+| YOLO26n | 1.74 (1.30) | 1.34 | 1.75 (1.31) | 1.76 (1.32) | 1.83 (1.36) |
+| YOLO26s | 4.13 (1.75) | 2.36 | 3.04 (1.29) | 2.89 (1.22) | 3.26 (1.38) |
+
+- The class-branch fix costs +4% (n) / +7% (s) over the shipped recipe.
+- **Caveat, bigger than the fix:** on TensorRT 10.15 the ModelOpt Q/DQ graphs run ~30% slower than TensorRT's implicit
+  INT8, and YOLO26n is no faster than FP16. ModelOpt quantizes more op types (242 Q/DQ pairs, incl. Add/Concat/MatMul inputs)
+  and inserts FP16 Casts, and TensorRT 10 fuses explicit graphs less well. TensorRT 11 (what Ultralytics targets) may differ;
+  not measured here. So the absolute ModelOpt latencies are a TensorRT 10 measurement, not Ultralytics' shipped speed.
+  (Absolute ms differ from 2026-12-11's run; clocks vary between sessions, the per-round ratios are the comparison.)
+- TensorRT logs "Could not infer output types ... dequantize" and skips some tactics while building these graphs; the
+  builds succeed and AP is sane (ΔAP −1 to −3).
+
+Caveats: TensorRT 10.15 strongly typed, not 11; our raw-heads graph has both heads, whereas Ultralytics' end-to-end export
+has only the one-to-one head (the exclusion regex matches the same convs); our calibration loader (same seeded 512 images,
+letterbox) instead of Ultralytics' dataloader. Subset only. Next: full val for the shipped recipe and the class-branch fix,
+and a report to Ultralytics with the proposed exclusion (`one2one_cv3` branch) for the end-to-end TensorRT path.

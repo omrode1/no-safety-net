@@ -1,0 +1,83 @@
+{
+  "precision": "int8",
+  "exec": "trt",
+  "recipe": {
+    "source": "yolo26n_rawheads_fp32.onnx",
+    "toolchain": "nvidia-modelopt 0.49.0",
+    "seed": 1,
+    "n_calib": 512,
+    "calibration_method": "entropy",
+    "calibration_eps": [
+      "cpu"
+    ],
+    "nodes_to_exclude": null,
+    "excluded_convs": [],
+    "high_precision_dtype": "fp16 (ModelOpt default)",
+    "recipe": "Ultralytics 8.4.220 utils/export/engine.py::modelopt_quantize_onnx, on the raw-heads graph",
+    "op_counts": {
+      "Cast": 13,
+      "Constant": 60,
+      "QuantizeLinear": 266,
+      "DequantizeLinear": 266,
+      "Conv": 126,
+      "Sigmoid": 105,
+      "Mul": 123,
+      "Shape": 8,
+      "Gather": 8,
+      "Add": 28,
+      "Div": 8,
+      "Slice": 16,
+      "Concat": 19,
+      "MaxPool": 6,
+      "Split": 3,
+      "Reshape": 6,
+      "Transpose": 4,
+      "MatMul": 4,
+      "Softmax": 2,
+      "Resize": 2
+    },
+    "trt": {
+      "runtime": "tensorrt 10.15.1.29",
+      "mode": "strong",
+      "source": "int8_entropy_n512_s8_mo_s1.onnx",
+      "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+      "tf32": false,
+      "flags": [
+        "STRONGLY_TYPED"
+      ]
+    }
+  },
+  "o2m": {
+    "AP": 0.39793190467829526,
+    "AP50": 0.5533256497640131,
+    "AP75": 0.42903706611712905,
+    "APs": 0.1980315981892544,
+    "APm": 0.4762586378512597,
+    "APl": 0.5958736790327488,
+    "AR1": 0.3293901111395053,
+    "AR10": 0.5446281425953792,
+    "AR100": 0.5981604428843222,
+    "ARs": 0.3477727265346222,
+    "ARm": 0.6850423295857307,
+    "ARl": 0.7870984755714568
+  },
+  "o2o": {
+    "AP": 0.38066124323232586,
+    "AP50": 0.5368091938370446,
+    "AP75": 0.4082339355920183,
+    "APs": 0.1882662093266894,
+    "APm": 0.46862879974193977,
+    "APl": 0.5758008880503718,
+    "AR1": 0.3108146122500055,
+    "AR10": 0.5330778645441611,
+    "AR100": 0.5956239751518116,
+    "ARs": 0.3684965720875339,
+    "ARm": 0.6729744811628413,
+    "ARl": 0.7716857072007414
+  },
+  "images_with_no_dets": {
+    "o2m": 0,
+    "o2o": 1
+  },
+  "seconds": 12.8
+}
