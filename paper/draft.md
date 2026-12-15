@@ -19,7 +19,8 @@ threshold tuned on FP32, YOLO26n's NMS-free head loses 8.4% of the objects FP32 
 AP loss only 1.7× larger (YOLO26s: 6.7% vs 2.8%; YOLOv10 about a third as much). The bias builds up in the one-to-one class
 branch's convolutions, upstream of the Sigmoid; keeping those 15 of 126 convolutions in FP32 removes it. Under Entropy
 calibration the same branch fails differently, letting duplicate detections through (up to +2 per image), and the same fix
-stops that on all four models. On a GPU with TensorRT the penalty persists for YOLO26n and YOLOv10 but not as a gap between
+stops that on all four models; Ultralytics' current TensorRT INT8 export (ModelOpt Entropy) doubles duplicates on YOLO26's
+NMS-free head, and the fix stops that too. On a GPU with TensorRT the penalty persists for YOLO26n and YOLOv10 but not as a gap between
 heads on YOLO26s, where TensorRT's symmetric calibration damages the NMS head's class branch; keeping that branch in FP16
 restores the penalty there too. On an RTX 3050 the head fix that works under TensorRT costs 6–9% of INT8 latency and
 keeps INT8 1.3–1.6× faster than FP16.
@@ -259,10 +260,6 @@ YOLOv10n, from +0.51 and +2.05), the runner-up's score no longer rises (Δ ≈ 0
 to −2.1, level with the NMS head. Objects lost stay at 7–8% for both heads (NMS-free 7.3% / 6.8%, NMS 8.0%): Entropy's clipping elsewhere in the network
 costs both heads alike, and the class-branch fix does not address it.
 
-This matters in practice: since version 8.4.217 (2026-11-23), Ultralytics' TensorRT 11 INT8 export calibrates with
-NVIDIA ModelOpt's entropy method instead of max, for higher AP (Ultralytics PR #27340). We have not tested ModelOpt's
-implementation, but it belongs to the calibrator family under which we see the NMS-free head leak duplicates.
-
 The s models repeat this. On YOLOv10s, Entropy leaks +1.19 duplicates per image [+1.02, +1.36] and costs the NMS-free head
 5.8 AP against 2.6 for the NMS head; with the class branch in FP32 the leak is gone (−0.03 [−0.08, +0.02]) and the NMS-free
 head loses less AP than the NMS head (−1.4). On YOLO26s, plain Entropy hit our 10-AP stop rule after the first seed: the
@@ -271,12 +268,45 @@ NMS-free head lost 12.2 AP, against 5.1 for the NMS head, with +0.86 duplicates 
 5.9 AP (seed 0: 5.6), duplicates fall (−0.13), and the two heads are level; the rest is Entropy damage to both heads, which
 is larger on YOLO26s (14–16% of objects lost) than on any other model.
 
+**Ultralytics' TensorRT 11 recipe.** Since version 8.4.217 (2026-11-23), Ultralytics' TensorRT 11 INT8 export quantizes
+with NVIDIA ModelOpt's Entropy calibration instead of max, for higher AP (Ultralytics PR #27340). The recipe (8.4.220,
+unchanged in 8.4.239) is ModelOpt's defaults: Entropy ranges, FP16 for every unquantized node, about 500 calibration images,
+and the head's bare output convolutions excluded from quantization. On our two-head graph that exclusion is exactly the
+12 head output convolutions of §4, so Ultralytics already ships fix 2 on this path. We reproduced the call (ModelOpt 0.49.0,
+same arguments, our 512 calibration images) and built the Q/DQ models strongly typed on TensorRT 10.15, the way TensorRT 11
+builds them, on the RTX 3050 (500 images, 3 seeds).
+
+<!-- TODO(full val): replace with full val2017 numbers (scripts/run_modelopt.sh SPLIT=full) and the TensorRT 11.5 check of Ultralytics' own export (src/ul_shipped_check.py). -->
+<!-- caption: Ultralytics' TensorRT 11 INT8 recipe (ModelOpt Entropy, FP16 fallback) reproduced on TensorRT 10.15, strongly typed (500 images, 3 seeds, RTX 3050), with and without its head exclusion and with the one-to-one class branch also excluded. -->
+| | ΔAP NMS / NMS-free | objects lost, NMS / NMS-free | duplicates per image, NMS-free (FP32 → INT8) |
+|---|---|---|---|
+| YOLO26n TensorRT MinMax (§3.5 setting ii, for reference) | −2.30 / −4.00 | 4.7% / 8.9% | — |
+| YOLO26n ModelOpt, no exclusion | −2.08 / −2.26 | 2.5% / 4.4% | 0.30 → 0.58 |
+| YOLO26n ModelOpt, as shipped (12 head convs in FP16) | −1.97 / −2.17 | 2.4% / 3.3% [2.6, 4.0] | 0.30 → **0.62** |
+| YOLO26n ModelOpt, + one-to-one class branch in FP16 | −2.01 / **−1.16** | 2.3% / 2.7% [2.2, 3.4] | 0.30 → 0.34 |
+| YOLO26s ModelOpt, no exclusion | −1.90 / −3.03 | 3.5% / 4.3% | 0.25 → 0.40 |
+| YOLO26s ModelOpt, as shipped | −1.48 / −2.58 | 2.4% / 3.7% [2.9, 4.5] | 0.25 → **0.46** |
+| YOLO26s ModelOpt, + one-to-one class branch in FP16 | −1.49 / **−1.00** | 2.3% / 2.5% [1.9, 3.2] | 0.25 → 0.22 |
+
+ModelOpt's Entropy is a much better calibrator than TensorRT's MinMax: YOLO26n's NMS-free head loses 3.3% of objects instead of
+8.9%, and the confidence drop of §3.1 is mostly gone. But it fails the way Entropy fails in ORT. Duplicates double on the
+NMS-free head (+0.32 per image [+0.24, +0.40] on YOLO26n, +0.21 [+0.13, +0.29] on YOLO26s) as the runner-up's score rises
+(+0.022 [+0.019, +0.025] on YOLO26n), while the NMS head is unaffected (+0.02, CI includes 0) because NMS removes the extras.
+The shipped head exclusion lowers objects lost but not the leak (+0.32 with it, +0.28 without). Also excluding the one-to-one
+class branch (15 convolutions, `one2one_cv3`) stops the leak on both models (+0.04 [−0.02, +0.09] and −0.03 [−0.08, +0.03]),
+removes the runner-up's rise (−0.000), and halves the NMS-free head's AP loss (YOLO26n −2.17 → −1.16, YOLO26s −2.58 → −1.00),
+leaving it smaller than the NMS head's. This is the recipe for end-to-end TensorRT deployment, where nothing removes
+duplicates, so we reported it with the proposed exclusion (ultralytics#27751). The extra exclusion costs 4% (n) and 7% (s)
+of latency over the shipped recipe on TensorRT 10.15; there, ModelOpt's Q/DQ graphs run about 30% slower than TensorRT's own
+INT8, so these are not Ultralytics' TensorRT 11 speeds. Run directories: NOTES 2026-12-14
+(`runs/2026-12-14_phase2-yolo26n-subset500_172911` and siblings; latency `runs/2026-12-14_latency-trt_191856`).
+
 ## 4. Three cheap fixes
 
 1. **Mixed precision for one branch.** Keeping the one-to-one class branch (15 of 126 convolutions in YOLO26n) in FP32 removes the
    penalty on full val (objects lost 3.4% vs 3.5% for the NMS head; ΔAP −2.02, now better than the NMS head's −2.29) and on YOLO26s
    full val (extra loss +4.0 → +0.8 pp; ΔAP −2.07 vs the NMS head's −2.48). Under Entropy calibration it also stops the
-   duplicate leak on all four models (§3.6).
+   duplicate leak on all four models, and under Ultralytics' ModelOpt TensorRT recipe on YOLO26n/s (§3.6).
 2. **Keep the head's output convolutions in float.** Three convolutions on YOLO26n (or all twelve, matching Ultralytics' TensorRT
    rule) remove about three quarters of the extra object loss (75–79%, §3.4). They are 2.0% of a one-to-one YOLO26n's multiply-accumulates and 0.8%
    of YOLO26s's, so the speed cost is bounded by compute share plus a Q/DQ boundary per conv. Ultralytics' ONNX INT8 export
@@ -325,7 +355,8 @@ relevant ones.
   to pair with.
 - Percentile and Entropy calibration (§3.6) were run on the 500-image subset only (Percentile on nano only; YOLO26s Entropy
   without the fix on one seed), and the fixes of §4 were tested under MinMax only, except the class-branch fix, also tested
-  under Entropy.
+  under Entropy. Ultralytics' ModelOpt recipe (§3.6) was reproduced with our calibration loader on a two-head graph, built on
+  TensorRT 10.15 strongly typed (not TensorRT 11), on the 500-image subset.
 - Mechanism analyses use a 500-image subset; the subset under-resolved YOLOv10n's small penalty, which full val revealed.
 - OpenVINO's INT8 runtime damaged the one-to-many *box* branch (YOLO26n NMS head −13.5 AP), so it could not be used for the head
   comparison. Its ONNX frontend also mis-executed NNCF's QDQ model (AP ≈ 0). Both are recorded as toolchain effects.
@@ -433,7 +464,7 @@ Links as checked in NOTES.md (§8 re-checks, 2026-11-28; re-checked 2026-12-04).
 - Sun et al. 2021, What Makes for End-to-End Object Detection? (ICML). arXiv 2012.05780
 - Synaptics yolov26n_od model card. huggingface.co/Synaptics/yolov26n_od
 - The Undetected Damage of Quantization on Retrieval 2026. arXiv 2609.24322
-- Ultralytics issue #24668, PRs #25020, #27340, #27450, #27520; Hailo and end-to-end detection guides (docs.ultralytics.com). github.com/ultralytics/ultralytics
+- Ultralytics issues #24668, #27751; PRs #25020, #27340, #27450, #27520; Hailo and end-to-end detection guides (docs.ultralytics.com). github.com/ultralytics/ultralytics
 - Wang et al. 2021, DeFCN/POTO (CVPR).
 - Wang et al. 2024, YOLOv10 (NeurIPS). arXiv 2405.14458
 - Xia et al. 2021, Dilemma between Confidence and Calibration in Quantized NNs (NeurIPS Workshop, ICBINB). arXiv 2111.08163
