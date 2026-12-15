@@ -16,6 +16,7 @@ runs/**/models/*.xml
 runs/**/models/*.bin
 .venv-rfdetr/
 .venv-modelopt/
+.venv-trt11/
 queue.log
 queue.stdout
 *.log
@@ -31,4 +32,7 @@ paper/latex/main.*
 trt_fullval*.log
 paper/arxiv/
 paper/arxiv.tar.gz
-modelopt.log
+modelopt*.log
+# Ultralytics val outputs inside ul-shipped runs (predictions.json is a prediction dump)
+runs/*_ul-shipped-*/*/val/
+ul_shipped*.log

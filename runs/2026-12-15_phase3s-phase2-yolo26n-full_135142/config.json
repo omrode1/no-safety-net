@@ -1,0 +1,22 @@
+{
+  "phase": 3,
+  "streamed": true,
+  "source": "runs/2026-12-15_phase2-yolo26n-full_133019",
+  "bootstrap": 1000,
+  "keep_score": 0.05,
+  "families": {
+    "int8_entropy_n512_s8_kfo2oclsheadout_mo_trt": [
+      "int8_entropy_n512_s8_kfo2oclsheadout_mo_s0_trt",
+      "int8_entropy_n512_s8_kfo2oclsheadout_mo_s1_trt",
+      "int8_entropy_n512_s8_kfo2oclsheadout_mo_s2_trt"
+    ]
+  },
+  "tide": false,
+  "threshold": "F1-optimal for FP32 on split A (even positions)",
+  "eval_split": "B (odd positions)",
+  "git": {
+    "commit": "1a8af05097c321d6596516fc73d8010dbc5f34e1",
+    "branch": "main",
+    "dirty": true
+  }
+}

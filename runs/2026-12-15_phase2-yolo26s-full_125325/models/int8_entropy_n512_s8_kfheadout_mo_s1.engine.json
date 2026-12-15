@@ -1,0 +1,10 @@
+{
+  "runtime": "tensorrt 10.15.1.29",
+  "mode": "strong",
+  "source": "int8_entropy_n512_s8_kfheadout_mo_s1.onnx",
+  "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+  "tf32": false,
+  "flags": [
+    "STRONGLY_TYPED"
+  ]
+}

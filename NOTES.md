@@ -1219,3 +1219,27 @@ maintainers want one; full val on the 3050 machine only.
 - Posted with the 500-image table; the full-val numbers will follow as a comment.
 - Correction: the main machine is an RTX 3050 6GB Laptop GPU on Linux (from run metadata), not "3050 Ti on Windows".
 
+
+## 2026-12-15 · ModelOpt on full val2017 · the duplicate leak holds (CIs ~4× tighter), the `one2one_cv3` fix removes it
+Why: #47 / ultralytics#27751 rested on the 500-image subset; the maintainers' #27450 lesson is full val. `scripts/run_modelopt.sh`
+gained `SPLIT=full` (phase2 `--split full` + `src.phase3_stream`); arms `n/s-mo-headout` (shipped recipe) and `n/s-mo-o2ocls`
+(+ one-to-one class branch kept FP16), 3 seeds, RTX 3050, TensorRT 10.15 strongly typed. 12:27 → 14:31 (~30 min per arm;
+most of it is ModelOpt's CPU calibration, as Ultralytics ships it: `calibration_eps=["cpu"]`, GPU idle meanwhile).
+
+| full val | ΔAP NMS / NMS-free | objects lost NMS / NMS-free [CI] | Δdupes/img NMS-free [CI] (FP32 → INT8) | Δdupes NMS | Δtop-2 NMS-free |
+|---|---|---|---|---|---|
+| YOLO26n shipped | −0.96 / −2.21 | 2.4% / 2.9% [2.7, 3.1] | +0.290 [+0.265, +0.315] (0.32 → 0.61) | +0.030 | +0.023 |
+| YOLO26n + o2o cls | −0.98 / −1.04 | 2.4% / 2.4% [2.2, 2.6] | −0.012 [−0.031, +0.005] | +0.027 | −0.000 |
+| YOLO26s shipped | −0.92 / −3.12 | 2.1% / 3.4% [3.2, 3.7] | +0.246 [+0.221, +0.268] (0.24 → 0.49) | +0.013 | +0.022 |
+| YOLO26s + o2o cls | −0.93 / −0.91 | 2.1% / 2.5% [2.3, 2.7] | +0.010 [−0.008, +0.027] | +0.011 | +0.001 |
+
+Runs (phase2 / phase3s): n shipped `2026-12-15_phase2-yolo26n-full_122736` / `phase3s-…_124956`; n fix `_133019` / `_135142`;
+s shipped `phase2-yolo26s-full_125325` / `_132648`; s fix `_135501` / `_142758`.
+- Subset results replicate: n NMS-free ΔAP −2.21 (subset −2.17), dupes +0.29 (subset +0.32); s dupes +0.25 (subset +0.21).
+- The NMS head's ΔAP is about half the subset's (−0.96 vs −1.97 on n): the 500 images were harder on it. So on full val the
+  head gap is larger: shipped NMS-free loses 2.3× (n) / 3.4× (s) the NMS head's AP; with the fix the heads are level.
+- The NMS head now shows a small, resolvable duplicate rise (+0.01 to +0.03) that NMS mostly absorbs; the fix does not touch it.
+- Paper §3.6 table now full val (no-exclusion arm stays subset-only, cited in text). Next: TensorRT 11.5 check of Ultralytics'
+  own export + val (`src/ul_shipped_check.py`, `.venv-trt11` with tensorrt-cu12 11.5.0.63, running), then the #27751 comment.
+- Side setup: `.venv-trt11` (6.3 GB TensorRT libs; Om approved the download), `data/coco_yolo/` (YOLO-format val labels and
+  calib/val yamls for Ultralytics' `val()`, gitignored).
