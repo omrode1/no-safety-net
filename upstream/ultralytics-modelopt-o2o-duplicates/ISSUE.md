@@ -1,25 +1,15 @@
-<!--
-DRAFT v2, NOT POSTED. Target: ultralytics/ultralytics, "Bug Report" template (component: Export).
-Om decided (2026-12-15): issue first, a PR only if maintainers are interested.
-Before posting:
-  [ ] replace the 500-image table with full-val numbers (3050 Ti machine)
-  [ ] ideally also run Ultralytics' own modelopt_quantize_onnx (with its dataloader) on the stock nms=False ONNX, build strongly
-      typed on TRT 10.15 and val it, so the only deviation left is the TensorRT version (maintainers' #27450 lesson: test the
-      export as it ships, on full val)
-  [ ] actually search the issues (checkbox below) and fill <repo link>
--->
-
-**Title:** TensorRT INT8 (ModelOpt) end-to-end export (`nms=False`): duplicate detections roughly double on YOLO26's one-to-one head; keeping `one2one_cv3` in float stops it
+<!-- Posted 2026-12-15 as https://github.com/ultralytics/ultralytics/issues/27751 (text below, minus the TITLE line). -->
+TITLE: TensorRT INT8 (ModelOpt) end-to-end export (`nms=False`): duplicate detections roughly double on YOLO26's one-to-one head; keeping `one2one_cv3` in float stops it
 
 ### Search before asking
-- [ ] I searched the issues and found no similar bug report.
+- [x] I searched the issues and found no similar bug report.
 
 ### Ultralytics YOLO Component
 Export
 
 ### Bug
 
-Since 8.4.217, `modelopt_quantize_onnx` (`utils/export/engine.py`) quantizes TensorRT 11 INT8 exports with ModelOpt's defaults:
+Since 8.4.217 (unchanged on main, 8.4.239), `modelopt_quantize_onnx` (`utils/export/engine.py`) quantizes TensorRT 11 INT8 exports with ModelOpt's defaults:
 Entropy calibration, FP16 for unquantized nodes, and the head's bare output convs (+ DFL) excluded. On YOLO26 it loses
 far fewer objects than TensorRT's own MinMax calibrator. But in **end-to-end exports (`nms=False`)** the one-to-one head
 roughly **doubles its duplicate detections**, and there is no NMS to remove them. Default `nms=None` exports are unaffected,
@@ -29,7 +19,7 @@ The current head-output exclusion does not prevent it: on YOLO26n, duplicates ri
 without it. Keeping the whole one-to-one class branch (`one2one_cv3.*`, 15 convs) in float stops it on both models and
 halves the one-to-one head's AP loss.
 
-COCO val2017, 500-image subset, 3 calibration seeds (512 train2017 images each), FP32 vs INT8 paired on the same images.
+COCO val2017, 500-image subset (full-val numbers to follow in a comment), 3 calibration seeds (512 train2017 images each), FP32 vs INT8 paired on the same images.
 ΔAP is in AP points (mAP50-95), averaged over the seeds. A "duplicate" is an unmatched detection overlapping (IoU ≥ 0.5)
 a same-class GT that another detection already matched. Duplicates are counted at the FP32 model's F1-optimal confidence
 (0.19 for YOLO26n). Brackets give 95% bootstrap CIs over images.
@@ -51,7 +41,7 @@ clipping of the class-logit range but haven't measured it. The same thing happen
 **Proposed change:** one more `nodes_to_exclude` pattern in `modelopt_quantize_onnx`:
 
 ```python
-nodes_to_exclude=[rf".*/model\.{head}/((?!.*/conv/).*/Conv(Transpose)?$|dfl/)", rf".*/model\.{head}/one2one_cv3\."]
+nodes_to_exclude=[head_output_pattern(graph).pattern, rf".*/model\.{head}/one2one_cv3\."]  # head: as in head_output_pattern
 + [rf"/model\.{i}/" for i in sorted(transformer)]
 + ([r".*/sc/conv/Conv$"] if sm121 else []),
 ```
@@ -83,7 +73,7 @@ it is −0.01.
 
 Our setup: we reproduced the `modelopt_quantize_onnx` call (same ModelOpt defaults, `calibration_eps=["cpu"]`, 512
 letterboxed images /255, same exclusion) on a YOLO26 graph that exposes both heads' raw outputs, so both heads are measured
-from one INT8 model. Code, run metadata and the duplicate metric: <repo link> (`src/quantize_modelopt.py`,
+from one INT8 model. Code, run metadata and the duplicate metric: https://github.com/omrode1/no-safety-net (`src/quantize_modelopt.py`,
 `scripts/run_modelopt.sh`, `src/metrics/oppoint.py`, NOTES 2026-12-14).
 
 ### Additional

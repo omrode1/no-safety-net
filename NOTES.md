@@ -1201,3 +1201,21 @@ Caveats: TensorRT 10.15 strongly typed, not 11; our raw-heads graph has both hea
 has only the one-to-one head (the exclusion regex matches the same convs); our calibration loader (same seeded 512 images,
 letterbox) instead of Ultralytics' dataloader. Subset only. Next: full val for the shipped recipe and the class-branch fix,
 and a report to Ultralytics with the proposed exclusion (`one2one_cv3` branch) for the end-to-end TensorRT path.
+
+## 2026-12-15 · ModelOpt duplicate leak reported upstream (ultralytics#27751) · issue first, full val next
+Why: PR #47 (merged today) showed Ultralytics' shipped TensorRT 11 INT8 recipe doubles duplicates on YOLO26's one-to-one
+head in `nms=False` exports, and that keeping `one2one_cv3` in float stops it. Om: report as an issue first, PR only if
+maintainers want one; full val on the 3050 machine only.
+- The draft went through one independent review before posting. Fixes: the quick-check snippet originally exported with the
+  default `nms=None`, which gives the one-to-many head + NMS and doesn't show the leak (the #27450 lesson again). It now uses
+  `nms=False` and `quantize=8/16` (`half`/`int8` are deprecated). "Entropy clips the class-logit range" was softened to
+  what we measured (the runner-up score rises, Δtop-2 +0.022). The scope is stated: end-to-end Detect only.
+- Regex verified on the stock `YOLO("yolo26n.pt").export(format="onnx", nms=False)` graph (8.4.220, CPU): Ultralytics'
+  head-output pattern matches 6 convs (one-to-one output convs); `.*/model\.23/one2one_cv3\.` matches 15 convs (39 nodes);
+  union 18 = the set our o2ocls arm keeps float on the one-to-one head. A real end-to-end graph has no one-to-many head,
+  so our "shipped recipe" arm (12 convs, both heads) only approximates it on the one-to-one side.
+- Ultralytics main (8.4.239) still uses the same recipe for `nms=False` (ModelOpt defaults, FP16, `head_output_pattern()`);
+  the posted proposal is written against it. No similar issue found (searched modelopt / one2one / int8 duplicate terms).
+- Posted with the 500-image table; the full-val numbers will follow as a comment.
+- Correction: the main machine is an RTX 3050 6GB Laptop GPU on Linux (from run metadata), not "3050 Ti on Windows".
+
