@@ -1,0 +1,73 @@
+{
+  "fp16": {
+    "ul_val_map50_95": 0.4025864289360224,
+    "modelopt_call": {
+      "reused_engine": "runs/2026-12-15_ul-shipped-trt11-yolo26n_143139/fp16/yolo26n.engine"
+    },
+    "AP": 0.4025864289360225,
+    "AP50": 0.5580965547169395,
+    "tide_main_dAP": {
+      "Cls": 3.1907563522781857,
+      "Loc": 5.467311627866273,
+      "Both": 1.0225189441601046,
+      "Dupe": 1.344167761408663,
+      "Bkg": 3.3348147260863215,
+      "Miss": 6.837026740537702
+    },
+    "dAP_vs_fp16": 0.0,
+    "dDupe_vs_fp16": 0.0
+  },
+  "int8": {
+    "ul_val_map50_95": 0.38549228064200297,
+    "modelopt_call": {
+      "nodes_to_exclude": [
+        ".*/model\\.23/((?!.*/conv/).*/Conv(Transpose)?$|dfl/)"
+      ],
+      "calibration_method": null,
+      "calibration_eps": [
+        "cpu"
+      ],
+      "n_calib": 512,
+      "reused_engine": "runs/2026-12-15_ul-shipped-trt11-yolo26n_143139/int8/yolo26n.engine"
+    },
+    "AP": 0.38549228064200297,
+    "AP50": 0.5455626233770055,
+    "tide_main_dAP": {
+      "Cls": 2.772334399874943,
+      "Loc": 5.253111528132287,
+      "Both": 0.5438096457159887,
+      "Dupe": 0.7664623501059893,
+      "Bkg": 2.9589553069361756,
+      "Miss": 7.036390481995731
+    },
+    "dAP_vs_fp16": -0.017094148294019507,
+    "dDupe_vs_fp16": -0.5777054113026736
+  },
+  "int8_o2ocls": {
+    "ul_val_map50_95": 0.39016972944599126,
+    "modelopt_call": {
+      "nodes_to_exclude": [
+        ".*/model\\.23/((?!.*/conv/).*/Conv(Transpose)?$|dfl/)",
+        ".*/one2one_cv3\\."
+      ],
+      "calibration_method": null,
+      "calibration_eps": [
+        "cpu"
+      ],
+      "n_calib": 512,
+      "reused_engine": "runs/2026-12-15_ul-shipped-trt11-yolo26n_143139/int8_o2ocls/yolo26n.engine"
+    },
+    "AP": 0.39016972944599126,
+    "AP50": 0.5486931995474574,
+    "tide_main_dAP": {
+      "Cls": 2.894887046404641,
+      "Loc": 5.15036773224444,
+      "Both": 0.5765966649950443,
+      "Dupe": 0.861495848114636,
+      "Bkg": 2.85569785706258,
+      "Miss": 6.993384983138981
+    },
+    "dAP_vs_fp16": -0.012416699490031213,
+    "dDupe_vs_fp16": -0.4826719132940269
+  }
+}

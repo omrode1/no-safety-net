@@ -1,0 +1,22 @@
+{
+  "phase": "ul-shipped-check",
+  "weights": "yolo26s.pt",
+  "variants": [
+    "fp16",
+    "int8",
+    "int8_o2ocls"
+  ],
+  "ultralytics": "8.4.220",
+  "modelopt": "0.49.0",
+  "tensorrt_real": "11.5.0.63",
+  "tensorrt_emulated": "no (real TensorRT >= 11)",
+  "calib_data": "/home/omrode/Om/no-safety-net/data/coco_yolo/coco_calib.yaml",
+  "val_data": "/home/omrode/Om/no-safety-net/data/coco_yolo/coco_val.yaml",
+  "export": "format=engine, nms=False, imgsz=640, batch=1, quantize=8|16",
+  "o2ocls_pattern": ".*/one2one_cv3\\.",
+  "git": {
+    "commit": "569d8043e0f5c2569b2132e296b09c634965a8ad",
+    "branch": "paper/modelopt-fullval",
+    "dirty": true
+  }
+}
