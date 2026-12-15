@@ -13,6 +13,12 @@ Om is learning while building: explain *why* in commits and NOTES, not just *wha
   (`gh pr merge --squash --delete-branch`) only when Om replies **"approve merge"** for that PR. Nothing else counts as approval
   ("go ahead", "looks good", approval of an earlier PR). Milestone tags wait until the merge.
 - **Small changes can go straight to `main`.** For example: NOTES.md log entries, typo fixes, one-line config tweaks.
+- **Hard rule: commit identity.** Every commit and annotated tag in this repo uses
+  `Om Rode <119610460+omrode1@users.noreply.github.com>` (author, committer and tagger). Set it per clone, not globally:
+  `git config user.name "Om Rode"` and `git config user.email "119610460+omrode1@users.noreply.github.com"`. Check
+  `git config user.email` before the first commit on any machine. Never commit with a work or personal email (the global
+  config on the 3050 machine is a work identity). On 2026-12-15 history from 2026-12-11 on was rewritten to remove the work identity
+  (main and tags trt-trace-26s, trt-latency, trt-fullval, writeup-v1.0-rc2..rc4 re-pushed, file trees unchanged).
 - **No Claude attribution.** No `Co-Authored-By: Claude` trailer and no "Generated with Claude Code" footer in commits or PRs.
 - Never commit data, weights, `.onnx` or prediction dumps (see `.gitignore`). Never rewrite pushed history on `main`.
 - **Tests:** every metric in `src/metrics/` ships with known-answer tests in `tests/` (hand-checkable values).
