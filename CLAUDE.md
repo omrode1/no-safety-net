@@ -35,11 +35,22 @@ Om is learning while building: explain *why* in commits and NOTES, not just *wha
   expected to fail on ORT 1.32.0; don't count them.
 - Never delete `.venv` or `runs/` while a queue is running (NOTES 2026-12-14 incident).
 
-## Current status (2026-12-14)
-- Paper v1.0 is final for arXiv: tag `writeup-v1.0-rc4` plus the date-line change on main. Upload:
-  `python paper/md2tex.py --arxiv` builds `paper/arxiv.tar.gz`.
-- arXiv submission is waiting on a cs.CV endorsement (first-time submitter; asked Glenn Jocher on 2026-12-14). Once it is
-  live, add the arXiv ID to README.md, CITATION.cff and the README BibTeX.
+## Current status (2026-12-15)
+- Machines: the main box is Linux with an RTX 3050 6GB Laptop GPU (all paper numbers, PR #47's ModelOpt runs). A Windows
+  laptop with a GTX 1650 Ti (4 GB) is used for writing and light work only. **GPU runs go on the 3050 machine only** (TensorRT
+  picks different kernels per GPU, so numbers from other GPUs can't share a table).
+- Paper: not submitted. arXiv is waiting on a cs.CV endorsement (asked Glenn Jocher on 2026-12-14). Until it arrives the
+  paper is still a draft, so edits (e.g. a ModelOpt paragraph in §3.6) go straight into v1.0, no v2 needed. Base: tag
+  `writeup-v1.0-rc4`; `python paper/md2tex.py --arxiv` builds `paper/arxiv.tar.gz`. Once live, add the arXiv ID to
+  README.md, CITATION.cff and the README BibTeX.
+- ModelOpt (Ultralytics' TensorRT 11 INT8 recipe): PR #47 merged 2026-12-15 (500-image results, NOTES 2026-12-14).
+  Reported upstream as **ultralytics/ultralytics#27751** (issue only; Om: open a PR only if maintainers want one). Draft
+  and history: `upstream/ultralytics-modelopt-o2o-duplicates/ISSUE.md`, NOTES 2026-12-15.
+- **Next (on the 3050 machine):** full val2017 (5000 images) for the ModelOpt shipped recipe and the `one2one_cv3` fix,
+  YOLO26n/s (`scripts/run_modelopt.sh` arms `*-mo-headout` and `*-mo-o2ocls`, ~2 h; needs `.venv-modelopt`). Ideally also
+  run Ultralytics' own `modelopt_quantize_onnx` (with its dataloader) on the stock `export(format="onnx", nms=False)` model,
+  build strongly typed on TRT 10.15 and `val()` INT8 vs FP16, so the only deviation from what ships is TensorRT 10 vs 11
+  (maintainers' #27450 lesson: test the export as it ships, on full val). Then post the full-val numbers as a comment on
+  #27751 (Om approves the text first), and add §3.6 paragraph to the paper.
 - Colab was tried for GPU offload and dropped (free-tier VMs were reclaimed mid-run). Use the local GPU.
-- Open, not started: test Ultralytics' current TensorRT INT8 path (ModelOpt Entropy calibration, paper §3.6 calls it
-  untested); YOLO26m for scale; YOLOv10 TensorRT full val; venue shortlist; ORT bug-2 PR (needs Om's CLA).
+- Open, not started: YOLO26m for scale; YOLOv10 TensorRT full val; venue shortlist; ORT bug-2 PR (needs Om's CLA).
