@@ -1,0 +1,37 @@
+{
+  "reference": "fp16",
+  "threshold_f1_opt": 0.19,
+  "dupes_per_img_ref": 0.3166,
+  "variants": {
+    "fp16": {
+      "dupes_per_img": 0.3166,
+      "ddupes_per_img": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "objects_lost_frac_of_ref_detected": 0.0,
+      "n_gt": 36335
+    },
+    "int8": {
+      "dupes_per_img": 0.2364,
+      "ddupes_per_img": [
+        -0.0802,
+        -0.095,
+        -0.0664
+      ],
+      "objects_lost_frac_of_ref_detected": 0.07144762819486687,
+      "n_gt": 36335
+    },
+    "int8_o2ocls": {
+      "dupes_per_img": 0.343,
+      "ddupes_per_img": [
+        0.0264,
+        0.0122,
+        0.041
+      ],
+      "objects_lost_frac_of_ref_detected": 0.038418440851608775,
+      "n_gt": 36335
+    }
+  }
+}

@@ -19,8 +19,8 @@ threshold tuned on FP32, YOLO26n's NMS-free head loses 8.4% of the objects FP32 
 AP loss only 1.7× larger (YOLO26s: 6.7% vs 2.8%; YOLOv10 about a third as much). The bias builds up in the one-to-one class
 branch's convolutions, upstream of the Sigmoid; keeping those 15 of 126 convolutions in FP32 removes it. Under Entropy
 calibration the same branch fails differently, letting duplicate detections through (up to +2 per image), and the same fix
-stops that on all four models; Ultralytics' current TensorRT INT8 export (ModelOpt Entropy) doubles duplicates on YOLO26's
-NMS-free head, and the fix stops that too. On a GPU with TensorRT the penalty persists for YOLO26n and YOLOv10 but not as a gap between
+stops that on all four models; Ultralytics' current TensorRT INT8 export (ModelOpt Entropy) leaks duplicates on YOLO26's
+NMS-free head (YOLO26s on TensorRT 11: −7.9 mAP), and the fix stops that too (−1.2). On a GPU with TensorRT the penalty persists for YOLO26n and YOLOv10 but not as a gap between
 heads on YOLO26s, where TensorRT's symmetric calibration damages the NMS head's class branch; keeping that branch in FP16
 restores the penalty there too. On an RTX 3050 the head fix that works under TensorRT costs 6–9% of INT8 latency and
 keeps INT8 1.3–1.6× faster than FP16.
@@ -276,7 +276,6 @@ and the head's bare output convolutions excluded from quantization. On our two-h
 same arguments, our 512 calibration images) and built the Q/DQ models strongly typed on TensorRT 10.15, the way TensorRT 11
 builds them, on the RTX 3050 (full val2017, 3 seeds).
 
-<!-- TODO(trt11): add the TensorRT 11.5 check of Ultralytics' own export and val (src/ul_shipped_check.py). -->
 <!-- caption: Ultralytics' TensorRT 11 INT8 recipe (ModelOpt Entropy, FP16 fallback) reproduced on TensorRT 10.15, strongly typed (full val2017, 3 seeds, RTX 3050): as shipped, and with the one-to-one class branch also excluded. TensorRT's own MinMax calibration (§3.5 setting ii) for reference. -->
 | full val | ΔAP NMS / NMS-free | objects lost, NMS / NMS-free [95% CI] | duplicates per image, NMS-free (FP32 → INT8) |
 |---|---|---|---|
@@ -302,6 +301,27 @@ exclusion (ultralytics#27751). The extra exclusion costs 4% (n) and 7% (s) of la
 speeds (`runs/2026-12-14_latency-trt_191856`). Runs (phase2 / phase3): n shipped `runs/2026-12-15_phase2-yolo26n-full_122736`
 / `phase3s-…_124956`, n fix `_133019` / `_135142`; s shipped `phase2-yolo26s-full_125325` / `_132648`, s fix `_135501` /
 `_142758`.
+
+Finally, we ran Ultralytics' export itself on TensorRT 11.5, unmodified: `export(format="engine", quantize=8, nms=False)`
+with its own calibration loader (512 train2017 images), then `val()` on full val2017. The fix row adds the one `nodes_to_exclude`
+pattern. This engine has only the one-to-one head, so the reference is its FP16 export, and duplicates are counted at the FP16
+engine's F1-optimal confidence.
+
+<!-- caption: Ultralytics 8.4.220's own TensorRT INT8 export (nms=False) on TensorRT 11.5, full val2017, RTX 3050, one calibration: mAP from val(), against the FP16 export. -->
+| TensorRT 11.5, as shipped | mAP (ΔmAP vs FP16) | duplicates per image (FP16 → INT8) | objects lost vs FP16 |
+|---|---|---|---|
+| YOLO26n INT8 | 38.55 (−1.71) | 0.32 → 0.24 | 7.1% |
+| YOLO26n INT8, + one-to-one class branch excluded | 39.02 (**−1.24**) | 0.32 → 0.34 | **3.8%** |
+| YOLO26s INT8 | 39.79 (**−7.92**) | 0.19 → **1.96** | 6.7% |
+| YOLO26s INT8, + one-to-one class branch excluded | 46.53 (**−1.18**) | 0.19 → 0.20 | 4.6% |
+
+On TensorRT 11 the shipped YOLO26s engine leaks ten times the FP16 duplicates (+1.77 per image [+1.72, +1.82]) and loses
+7.9 mAP; with the one-to-one class branch excluded it loses 1.2 (+0.01 duplicates). YOLO26n fails in the other form: no
+duplicates leak (−0.08), but it loses 7.1% of the objects the FP16 engine detects, and the exclusion halves that (3.8%) and
+recovers a quarter of the mAP loss. Which form appears differs between this export and our two-head reproduction for
+YOLO26n (duplicates there); we have not isolated whether the calibration loader, the graph or TensorRT 10 vs 11 decides it.
+As with ORT's calibrators above, the form depends on the calibration; the source and the fix do not. Runs:
+`runs/2026-12-15_ul-shipped-trt11-yolo26n_144754`, `…-yolo26s_145133` (`src/ul_shipped_check.py`, `src/ul_shipped_oppoint.py`).
 
 ## 4. Three cheap fixes
 
@@ -358,7 +378,8 @@ relevant ones.
 - Percentile and Entropy calibration (§3.6) were run on the 500-image subset only (Percentile on nano only; YOLO26s Entropy
   without the fix on one seed), and the fixes of §4 were tested under MinMax only, except the class-branch fix, also tested
   under Entropy. Ultralytics' ModelOpt recipe (§3.6) was reproduced with our calibration loader on a two-head graph, built on
-  TensorRT 10.15 strongly typed (not TensorRT 11); its no-exclusion arm was run on the 500-image subset only.
+  TensorRT 10.15 strongly typed; its no-exclusion arm was run on the 500-image subset only. Ultralytics' own export on
+  TensorRT 11.5 was run with one calibration (no seeds) on one GPU.
 - Mechanism analyses use a 500-image subset; the subset under-resolved YOLOv10n's small penalty, which full val revealed.
 - OpenVINO's INT8 runtime damaged the one-to-many *box* branch (YOLO26n NMS head −13.5 AP), so it could not be used for the head
   comparison. Its ONNX frontend also mis-executed NNCF's QDQ model (AP ≈ 0). Both are recorded as toolchain effects.
@@ -416,7 +437,7 @@ contributed to Ultralytics by this paper's author (ultralytics#27450).
 ## 7. Reproducibility
 
 Code and run metadata: this repository. Every number cites a `runs/` directory; milestone tags pin the code (`full-val`, `cls-branch`,
-`margin-analysis`, `toolchains`, `cls-branch-s`, `out-float`, `headline-figure`, `latency-fixes`, `tensorrt`, `trt-headrule`, `calib-methods`, `entropy-clsbranch`, `entropy-clsbranch-s`, `trt-s`, `trt-trace-26s`, `trt-latency`, `trt-fullval`, `modelopt-fullval`). Prediction dumps are kept locally (59 GB) and can be
+`margin-analysis`, `toolchains`, `cls-branch-s`, `out-float`, `headline-figure`, `latency-fixes`, `tensorrt`, `trt-headrule`, `calib-methods`, `entropy-clsbranch`, `entropy-clsbranch-s`, `trt-s`, `trt-trace-26s`, `trt-latency`, `trt-fullval`, `modelopt-fullval`, `modelopt-trt11`). Prediction dumps are kept locally (59 GB) and can be
 regenerated with `src/phase2.py`; all metrics are recomputable from them with `src/phase3.py` / `src/phase3_stream.py`.
 
 ## Appendix A. RF-DETR nano

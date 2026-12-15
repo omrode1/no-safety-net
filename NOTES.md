@@ -1243,3 +1243,32 @@ s shipped `phase2-yolo26s-full_125325` / `_132648`; s fix `_135501` / `_142758`.
   own export + val (`src/ul_shipped_check.py`, `.venv-trt11` with tensorrt-cu12 11.5.0.63, running), then the #27751 comment.
 - Side setup: `.venv-trt11` (6.3 GB TensorRT libs; Om approved the download), `data/coco_yolo/` (YOLO-format val labels and
   calib/val yamls for Ultralytics' `val()`, gitignored).
+
+## 2026-12-15 · Ultralytics' own TensorRT 11 export (real TensorRT 11.5) · YOLO26s −7.9 mAP with +1.8 dupes/img; fix → −1.2. YOLO26n loses objects instead
+Why: the #27751 bot asked for TensorRT 11, and the #27450 lesson is to test the export as it ships. `.venv-trt11`
+(tensorrt-cu12 11.5.0.63, ultralytics 8.4.220, modelopt 0.49.0; driver 590 / CUDA 13.1 runtime OK on the 3050). `src/ul_shipped_check.py`:
+unpatched `YOLO(w).export(format="engine", quantize=16|8, nms=False, data=coco_calib.yaml)` → `YOLO(engine).val(save_json=True)`
+on full val2017; the fix arm wraps `modelopt.onnx.quantization.quantize` to append `.*/one2one_cv3\.` to the exporter's own
+`nodes_to_exclude`. `src/ul_shipped_oppoint.py`: duplicates / objects lost at the FP16 engine's F1-optimal conf (n 0.19, s 0.27).
+
+| TensorRT 11.5, full val | val() mAP (Δ vs FP16) | dupes/img FP16 → INT8 (Δ [CI]) | objects lost vs FP16 | TIDE Dupe |
+|---|---|---|---|---|
+| YOLO26n FP16 | 40.26 | 0.32 | — | 1.34 |
+| YOLO26n INT8 shipped | 38.55 (−1.71) | 0.24 (−0.08 [−0.10, −0.07]) | 7.1% | 0.77 |
+| YOLO26n INT8 + o2o cls | 39.02 (−1.24) | 0.34 (+0.03 [+0.01, +0.04]) | 3.8% | 0.86 |
+| YOLO26s FP16 | 47.71 | 0.19 | — | 1.20 |
+| YOLO26s INT8 shipped | 39.79 (−7.92) | 1.96 (+1.77 [+1.72, +1.82]) | 6.7% | 6.66 |
+| YOLO26s INT8 + o2o cls | 46.53 (−1.18) | 0.20 (+0.01 [+0.00, +0.03]) | 4.6% | 0.76 |
+
+Runs: `runs/2026-12-15_ul-shipped-trt11-yolo26n_144754` (engines reused from `_143139`), `…-yolo26s_145133`.
+- YOLO26s: the leak is ~7× worse than in our TensorRT 10.15 two-head reproduction (+0.25). The fix removes it.
+- YOLO26n: no leak in the shipped export (contradicts the n claim in the first #27751 post; corrected in the follow-up).
+  It fails as lost objects instead; the fix halves that. Not isolated: calibration loader vs one-head graph vs TensorRT 10/11.
+- `val()` mAP equals pycocotools on predictions.json to 4 decimals; FP16 n 0.4026 = our FP32 one-to-one AP 0.4027.
+- Mistake on the first pass (14:31): the val yaml pointed at a symlinked image *directory*, which Ultralytics resolves away
+  from the labels (val() saw none, mAP 0), and without `val2017.txt` it's not treated as COCO (class ids 1–80, so pycocotools
+  scored AP 0.064). Fixed by laying `data/coco_yolo/` out like Ultralytics' coco.yaml (per-file symlinks, `val2017.txt`,
+  `annotations/`) plus an id remap backstop. Engines were fine and reused. Ultralytics auto-installed `faster-coco-eval`
+  into `.venv-trt11` during val.
+- Posted as the follow-up comment on #27751 (Om approved the draft): issuecomment-7730575449; text in
+  `upstream/ultralytics-modelopt-o2o-duplicates/COMMENT_fullval_trt11.md`. Paper §3.6 gets the TensorRT 11 table.

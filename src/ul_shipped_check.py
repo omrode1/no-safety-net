@@ -15,7 +15,9 @@ With real TensorRT 11 installed (.venv-trt11, tensorrt-cu12 11.5.0.63) no shim i
 Variants per model: fp16 (the deployment baseline, ModelOpt AutoCast), int8 (shipped recipe), int8_o2ocls (shipped +
 `one2one_cv3` excluded, the proposal in #27751, injected by wrapping ModelOpt's quantize to append that pattern).
 Calibration: `data/coco_yolo/coco_calib.yaml` (our fixed train2017 calibration pool, never val; Ultralytics takes its
-first ~500 images). Evaluation: full val2017 via `coco_val.yaml`; AP from pycocotools on predictions.json, duplicates from
+first ~500 images). Evaluation: full val2017 via `coco_val.yaml`, laid out like Ultralytics' own coco.yaml (`val2017.txt`,
+`images/val2017/` of per-file symlinks, `labels/val2017/`, `annotations/instances_val2017.json`) so that `val()` finds the
+labels (a symlinked *directory* is resolved away from them) and treats it as COCO (91-class ids in predictions.json); AP from pycocotools on predictions.json, duplicates from
 TIDE's Dupe error (as quoted in #27751), both computed here from the saved JSON.
 
 Runs in .venv-trt11 (real TensorRT 11.5) or .venv-modelopt (TensorRT 10.15 + shims); both have ultralytics 8.4.220 and
@@ -65,11 +67,28 @@ def extra_exclusion(pattern: str | None):
     return seen
 
 
+def to_coco_ids(pred_json: Path) -> Path:
+    """predictions.json from a non-COCO-recognised val uses ids 1..80; map them to COCO's 91-class ids if so."""
+    from ultralytics.data.converter import coco80_to_coco91_class
+
+    preds = json.loads(pred_json.read_text())
+    ids = {d["category_id"] for d in preds}
+    if max(ids) > 80 or ids - set(range(1, 81)):
+        return pred_json  # already COCO ids
+    m = coco80_to_coco91_class()
+    for d in preds:
+        d["category_id"] = m[d["category_id"] - 1]
+    out = pred_json.with_name("predictions_coco_ids.json")
+    out.write_text(json.dumps(preds))
+    return out
+
+
 def coco_eval(pred_json: Path) -> dict:
     from pycocotools.coco import COCO
     from pycocotools.cocoeval import COCOeval
     from tidecv import TIDE, datasets
 
+    pred_json = to_coco_ids(pred_json)
     gt = COCO(str(ANN))
     dt = gt.loadRes(str(pred_json))
     e = COCOeval(gt, dt, "bbox")
@@ -85,6 +104,8 @@ def main() -> None:
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--weights", default="yolo26n.pt")
+    ap.add_argument("--reuse-run", default=None,
+                    help="earlier run dir: reuse its <variant>/*.engine instead of exporting again (val only)")
     ap.add_argument("--variants", nargs="+", default=["fp16", "int8", "int8_o2ocls"],
                     choices=["fp16", "int8", "int8_o2ocls"])
     a = ap.parse_args()
@@ -108,8 +129,14 @@ def main() -> None:
         pt = work / a.weights
         shutil.copy2(WEIGHTS / a.weights, pt)  # the exporter writes .onnx/.engine next to the .pt
         seen = extra_exclusion(O2OCLS if v == "int8_o2ocls" else None)
-        engine = YOLO(str(pt)).export(format="engine", quantize=16 if v == "fp16" else 8, nms=False, imgsz=640,
-                                      batch=1, device=0, data=str(DATA / "coco_calib.yaml"))
+        old = sorted((Path(a.reuse_run) / v).glob("*.engine")) if a.reuse_run else []
+        if old:
+            engine = str(old[0])
+            seen = json.loads((Path(a.reuse_run) / "metrics.json").read_text()).get(v, {}).get("modelopt_call", {})
+            seen["reused_engine"] = engine
+        else:
+            engine = YOLO(str(pt)).export(format="engine", quantize=16 if v == "fp16" else 8, nms=False, imgsz=640,
+                                          batch=1, device=0, data=str(DATA / "coco_calib.yaml"))
         m = YOLO(engine, task="detect")
         r = m.val(data=str(DATA / "coco_val.yaml"), imgsz=640, batch=1, device=0, save_json=True, project=str(work),
                   name="val", plots=False)
