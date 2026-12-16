@@ -1,3 +1,4 @@
+<!-- Opened 2026-12-16 as DRAFT https://github.com/ultralytics/ultralytics/pull/27775 (latency placeholder replaced by a 'being measured' note). -->
 <!--
 DRAFT, NOT OPENED. Fork branch: omrode1/ultralytics:modelopt-int8-one2one-cls-float (commit 362a9d0, one line in
 ultralytics/utils/export/engine.py). Requested by pderrenger on #27751 (2026-12-15 13:38 UTC).

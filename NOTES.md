@@ -1287,4 +1287,5 @@ include end-to-end latency for the stock and modified INT8 engines on TensorRT 1
   Latency needs `.venv-trt11`, so it runs on the 3050 machine; spec in CLAUDE.md "Next".
 - Slip: commit 73624ef's message says it updates CLAUDE.md and NOTES, but the script that edits them failed, so only PR.md
   went in; this follow-up commit adds them.
-
+- Om approved; opened as a **draft** (ultralytics#27775) because the requested latency isn't measured yet. Branch rebased on
+  ultralytics main first (head 4b26e33). Ready-for-review after the TRT 11.5 latency table goes in.
