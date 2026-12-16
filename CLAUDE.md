@@ -54,8 +54,19 @@ Om is learning while building: explain *why* in commits and NOTES, not just *wha
   and history: `upstream/ultralytics-modelopt-o2o-duplicates/ISSUE.md`, NOTES 2026-12-15.
 - ModelOpt full val (PR #49) and Ultralytics' own export on real TensorRT 11.5 (`.venv-trt11`, `src/ul_shipped_check.py`) are
   done (NOTES 2026-12-15): YOLO26s shipped INT8 −7.9 mAP with +1.8 dupes/img, `one2one_cv3` exclusion → −1.2; YOLO26n loses
-  objects instead (7.1% → 3.8% with the fix). Posted as the follow-up comment on #27751 (Om approved). Next: wait for a
-  maintainer; open the PR only if they want it. Open question: why YOLO26n leaks in our TRT 10.15 two-head reproduction
-  but not in the shipped TRT 11 export (calibration loader vs graph vs TensorRT version).
+  objects instead (7.1% → 3.8% with the fix). Posted as the follow-up comment on #27751.
+  Open question: why YOLO26n leaks in our TRT 10.15 two-head reproduction but not in the shipped TRT 11 export.
+- **Upstream PR requested** (pderrenger on #27751, 2026-12-15): put the exclusion next to the existing `nodes_to_exclude` list,
+  not in `head_output_pattern()` and not gated on the `nms` arg, and **include end-to-end inference latency of the stock vs
+  modified INT8 engines on the same TensorRT 11.5 setup**. Prepared on 2026-12-16 (NOTES 2026-12-16):
+  fork branch `omrode1/ultralytics:modelopt-int8-one2one-cls-float` (one line in `ultralytics/utils/export/engine.py`,
+  pattern `r".*/one2one_cv3\."`, the one tested on TRT 11.5); PR text `upstream/ultralytics-modelopt-o2o-duplicates/PR.md`.
+  **PR NOT opened.**
+- **Next (3050 machine): the latency table for PR.md.** In `.venv-trt11`, YOLO26n and YOLO26s, batch 1, 640: the FP16,
+  stock INT8 and `int8_o2ocls` engines from `runs/2026-12-15_ul-shipped-trt11-yolo26{n,s}_*` (or re-export with
+  `src/ul_shipped_check.py`). Report (a) engine time, interleaved rounds with median per-round ratios as in `src/latency_trt.py`,
+  and (b) end-to-end `YOLO(engine).predict` time (preprocess + inference + postprocess, Ultralytics' `speed` dict) on the
+  same images. Record the GPU clocks and the run dir. Then fill PR.md, rebase the fork branch on ultralytics main
+  (push --force-with-lease to the fork branch only), show Om the final text, and open it only after he approves.
 - Colab was tried for GPU offload and dropped (free-tier VMs were reclaimed mid-run). Use the local GPU.
 - Open, not started: YOLO26m for scale; YOLOv10 TensorRT full val; venue shortlist; ORT bug-2 PR (needs Om's CLA).

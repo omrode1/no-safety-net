@@ -1272,3 +1272,19 @@ Runs: `runs/2026-12-15_ul-shipped-trt11-yolo26n_144754` (engines reused from `_1
   into `.venv-trt11` during val.
 - Posted as the follow-up comment on #27751 (Om approved the draft): issuecomment-7730575449; text in
   `upstream/ultralytics-modelopt-o2o-duplicates/COMMENT_fullval_trt11.md`. Paper §3.6 gets the TensorRT 11 table.
+
+## 2026-12-16 · Upstream PR for #27751 prepared (not opened) · waiting on the TensorRT 11.5 latency table
+Why: pderrenger (Ultralytics) replied on #27751: open a PR, put the `one2one_cv3` exclusion next to the existing ModelOpt
+`nodes_to_exclude` list (not in the shared `head_output_pattern()`, not gated on `nms`, which means embedded NMS), and
+include end-to-end latency for the stock and modified INT8 engines on TensorRT 11.5.
+- Fork branch `omrode1/ultralytics:modelopt-int8-one2one-cls-float`, commit 362a9d0 on ultralytics main 8.4.240: one line,
+  `nodes_to_exclude=[head_output_pattern(graph).pattern, r".*/one2one_cv3\."]` plus a two-line comment. The pattern is
+  the exact one `src/ul_shipped_check.py` injected for the TRT 11.5 numbers. Local clone: `D:\projects\ultralytics-fork` (Windows laptop).
+- Scope check, stock 8.4.220 ONNX exports on CPU: YOLO26n `nms=False` matches 15 convs / 39 nodes (Conv, Sigmoid, Mul);
+  `nms=None` and `nms=True` match nothing (fuse() drops one2one_*). It also matches end-to-end YOLOv10n and YOLO26n-seg
+  (15 convs each): accuracy there not measured, stated in the PR.
+- PR text: `upstream/ultralytics-modelopt-o2o-duplicates/PR.md` (accuracy table from NOTES 2026-12-15, latency TBD).
+  Latency needs `.venv-trt11`, so it runs on the 3050 machine; spec in CLAUDE.md "Next".
+- Slip: commit 73624ef's message says it updates CLAUDE.md and NOTES, but the script that edits them failed, so only PR.md
+  went in; this follow-up commit adds them.
+
