@@ -1,4 +1,4 @@
-<!-- Opened 2026-12-16 as DRAFT https://github.com/ultralytics/ultralytics/pull/27775 (latency placeholder replaced by a 'being measured' note). -->
+<!-- Opened 2026-12-16 as DRAFT https://github.com/ultralytics/ultralytics/pull/27775; latency table added and marked ready for review 2026-12-17 (Om approved). -->
 <!--
 DRAFT, NOT OPENED. Fork branch: omrode1/ultralytics:modelopt-int8-one2one-cls-float (commit 362a9d0, one line in
 ultralytics/utils/export/engine.py). Requested by pderrenger on #27751 (2026-12-15 13:38 UTC).
@@ -48,8 +48,24 @@ INT8 damage shows up as lost objects instead, and the change roughly halves them
 
 ## Latency (TensorRT 11.5, same setup)
 
-<LATENCY TABLE: stock INT8 vs this PR's INT8 (FP16 for reference), YOLO26n and YOLO26s, batch 1, 640.
- Engine time (interleaved rounds, median) and end-to-end predict time (preprocess + inference + postprocess).>
+Same six engines as the accuracy table, batch 1, 640×640, RTX 3050 6GB Laptop GPU (SM clock 1905–1972 MHz throughout).
+Engines are interleaved within each round, and each figure is the median over rounds of that round's ratio to `main`'s INT8.
+
+- **Engine:** GPU-resident input and outputs, CUDA events around `execute_async_v3`, 9 rounds × 200 runs.
+- **End to end:** `YOLO(engine).predict()` on the first 200 val2017 images, 5 rounds. The figure is Ultralytics' own `speed`
+  (preprocess + inference + postprocess), so image decode is excluded.
+
+| | engine ms (× `main` INT8) | end-to-end ms (× `main` INT8) | pre / inference / post ms |
+|---|---|---|---|
+| YOLO26n FP16 | 1.57 (1.11×) | 2.03 (1.10×) | 0.40 / 1.47 / 0.16 |
+| YOLO26n INT8, `main` | 1.41 | 1.85 | 0.40 / 1.29 / 0.16 |
+| YOLO26n INT8, this PR | 1.50 (**1.06×**) | 1.94 (**1.05×**) | 0.40 / 1.38 / 0.16 |
+| YOLO26s FP16 | 2.84 (1.47×) | 3.29 (1.36×) | 0.42 / 2.68 / 0.17 |
+| YOLO26s INT8, `main` | 1.94 | 2.43 | 0.43 / 1.82 / 0.17 |
+| YOLO26s INT8, this PR | 2.11 (**1.09×**) | 2.60 (**1.07×**) | 0.44 / 1.99 / 0.17 |
+
+End to end, the change costs +0.09 ms (n) and +0.17 ms (s), i.e. 5–7%. It stays faster than FP16 on both models: 1.05× vs
+FP16's 1.10× on n, and 1.07× vs 1.36× on s.
 
 ## Scope
 

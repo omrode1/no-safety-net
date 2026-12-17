@@ -1289,3 +1289,25 @@ include end-to-end latency for the stock and modified INT8 engines on TensorRT 1
   went in; this follow-up commit adds them.
 - Om approved; opened as a **draft** (ultralytics#27775) because the requested latency isn't measured yet. Branch rebased on
   ultralytics main first (head 4b26e33). Ready-for-review after the TRT 11.5 latency table goes in.
+
+## 2026-12-17 · TensorRT 11.5 latency for ultralytics#27775 · the fix costs 5–7% end to end; INT8 stays faster than FP16
+Why: pderrenger asked on #27751 for end-to-end latency of the stock vs modified INT8 engines on the same TensorRT 11.5 setup.
+`src/latency_ul_trt11.py` (`.venv-trt11`) times the six engines the accuracy numbers came from
+(`runs/2026-12-15_ul-shipped-trt11-yolo26{n_143139,s_145133}`), batch 1, 640, interleaved rounds, ratio to stock INT8:
+(a) engine time (`src/latency_trt.Engine`, now takes the byte offset of Ultralytics' metadata header, read by Ultralytics'
+own `BaseBackend.engine_header`, and non-float I/O dtypes); (b) `YOLO(engine).predict()` on the first 200 val2017 images,
+Ultralytics' `speed` (pre + inference + post). Run: `runs/2026-12-17_latency-ul-trt11_104927`; SM clock 1905–1972 MHz.
+
+| | engine ms (× stock INT8) | end-to-end ms (× stock INT8) |
+|---|---|---|
+| YOLO26n FP16 | 1.57 (1.11) | 2.03 (1.10) |
+| YOLO26n INT8 stock | 1.41 | 1.85 |
+| YOLO26n INT8 + one2one_cv3 | 1.50 (1.06) | 1.94 (1.05) |
+| YOLO26s FP16 | 2.84 (1.47) | 3.29 (1.36) |
+| YOLO26s INT8 stock | 1.94 | 2.43 |
+| YOLO26s INT8 + one2one_cv3 | 2.11 (1.09) | 2.60 (1.07) |
+
+- On TensorRT 11.5 ModelOpt's Q/DQ engines are faster than FP16 (n 1.11×, s 1.47× engine time); on TensorRT 10.15 the n one
+  was not (NOTES 2026-12-14). So the paper's "TensorRT 10 is slow on these graphs" caveat is confirmed as a TensorRT 10 effect.
+- Table edited into #27775's description (only the Latency section; bot summary kept) and the PR marked ready for review,
+  Om approved.

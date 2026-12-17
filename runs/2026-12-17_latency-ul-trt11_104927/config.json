@@ -1,0 +1,33 @@
+{
+  "phase": "latency-ul-trt11",
+  "size": [
+    "n",
+    "s"
+  ],
+  "rounds": 9,
+  "iters": 200,
+  "warmup": 50,
+  "e2e_rounds": 5,
+  "e2e_images": 200,
+  "tensorrt": "11.5.0.63",
+  "ultralytics": "8.4.220",
+  "torch": "2.14.1+cu126",
+  "engines": {
+    "n": {
+      "fp16": "runs/2026-12-15_ul-shipped-trt11-yolo26n_143139/fp16/yolo26n.engine",
+      "int8": "runs/2026-12-15_ul-shipped-trt11-yolo26n_143139/int8/yolo26n.engine",
+      "int8_o2ocls": "runs/2026-12-15_ul-shipped-trt11-yolo26n_143139/int8_o2ocls/yolo26n.engine"
+    },
+    "s": {
+      "fp16": "runs/2026-12-15_ul-shipped-trt11-yolo26s_145133/fp16/yolo26s.engine",
+      "int8": "runs/2026-12-15_ul-shipped-trt11-yolo26s_145133/int8/yolo26s.engine",
+      "int8_o2ocls": "runs/2026-12-15_ul-shipped-trt11-yolo26s_145133/int8_o2ocls/yolo26s.engine"
+    }
+  },
+  "gpu_start": "NVIDIA GeForce RTX 3050 6GB Laptop GPU, 590.48.01, 1732 MHz, 2100 MHz, 51, 12.90 W",
+  "git": {
+    "commit": "180911b9be401699faab269ec136d650630b1488",
+    "branch": "main",
+    "dirty": true
+  }
+}

@@ -53,21 +53,24 @@ def gpu_state() -> str:
 class Engine:
     """Deserialized engine with GPU-resident input/outputs; time() returns per-iteration ms from CUDA events."""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, offset: int = 0):
         import tensorrt as trt
         import torch
 
         from src.trt import _logger
 
         self.torch = torch
-        self.engine = trt.Runtime(_logger()).deserialize_cuda_engine(path.read_bytes())
+        self.engine = trt.Runtime(_logger()).deserialize_cuda_engine(path.read_bytes()[offset:])
         self.ctx = self.engine.create_execution_context()
         self.stream = torch.cuda.Stream()
         self.bufs = []
         for i in range(self.engine.num_io_tensors):
             n = self.engine.get_tensor_name(i)
-            dt = {trt.float32: torch.float32, trt.float16: torch.float16}[self.engine.get_tensor_dtype(n)]
-            b = torch.rand(tuple(self.engine.get_tensor_shape(n)), dtype=dt, device="cuda")  # input: any image-like data
+            dt = {trt.float32: torch.float32, trt.float16: torch.float16, trt.int32: torch.int32, trt.int64: torch.int64,
+                  trt.int8: torch.int8, trt.bool: torch.bool}[self.engine.get_tensor_dtype(n)]
+            shape = tuple(self.engine.get_tensor_shape(n))
+            b = (torch.rand(shape, device="cuda").to(dt) if dt.is_floating_point  # input: any image-like data
+                 else torch.zeros(shape, dtype=dt, device="cuda"))
             self.ctx.set_tensor_address(n, b.data_ptr())
             self.bufs.append(b)
 
