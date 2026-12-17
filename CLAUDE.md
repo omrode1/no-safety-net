@@ -62,11 +62,8 @@ Om is learning while building: explain *why* in commits and NOTES, not just *wha
   fork branch `omrode1/ultralytics:modelopt-int8-one2one-cls-float` (one line in `ultralytics/utils/export/engine.py`,
   pattern `r".*/one2one_cv3\."`, the one tested on TRT 11.5); PR text `upstream/ultralytics-modelopt-o2o-duplicates/PR.md`.
   **Opened 2026-12-16 as a DRAFT: ultralytics/ultralytics#27775** (Om approved; branch rebased, head 4b26e33).
-- **Next (3050 machine): the latency table for PR.md.** In `.venv-trt11`, YOLO26n and YOLO26s, batch 1, 640: the FP16,
-  stock INT8 and `int8_o2ocls` engines from `runs/2026-12-15_ul-shipped-trt11-yolo26{n,s}_*` (or re-export with
-  `src/ul_shipped_check.py`). Report (a) engine time, interleaved rounds with median per-round ratios as in `src/latency_trt.py`,
-  and (b) end-to-end `YOLO(engine).predict` time (preprocess + inference + postprocess, Ultralytics' `speed` dict) on the
-  same images. Record the GPU clocks and the run dir. Then show Om the latency table, edit it into #27775's description
-  (`gh pr edit 27775 --repo ultralytics/ultralytics --body-file ...`) and mark it ready (`gh pr ready`) after he approves.
+- 2026-12-17: TensorRT 11.5 latency measured (NOTES 2026-12-17: the fix costs 5–7% end to end, INT8 stays faster than
+  FP16), table edited into #27775, PR **marked ready for review** (Om approved). Next: wait for maintainer review; answer
+  review comments (Om approves any reply). Fork branch `omrode1/ultralytics:modelopt-int8-one2one-cls-float`.
 - Colab was tried for GPU offload and dropped (free-tier VMs were reclaimed mid-run). Use the local GPU.
 - Open, not started: YOLO26m for scale; YOLOv10 TensorRT full val; venue shortlist; ORT bug-2 PR (needs Om's CLA).
