@@ -1311,3 +1311,12 @@ Ultralytics' `speed` (pre + inference + post). Run: `runs/2026-12-17_latency-ul-
   was not (NOTES 2026-12-14). So the paper's "TensorRT 10 is slow on these graphs" caveat is confirmed as a TensorRT 10 effect.
 - Table edited into #27775's description (only the Latency section; bot summary kept) and the PR marked ready for review,
   Om approved.
+
+## 2026-12-18 · ultralytics#27775 merged; Ultralytics' Blackwell reproduction added to paper §3.6
+- glenn-jocher merged #27775 on 2026-12-17 (c1fa895, together with a benchmark table in docs/en/integrations/tensorrt.md,
+  "YOLO26s INT8 accuracy on TensorRT 11.5"). His run: TensorRT 11.5.0.63, RTX PRO 6000 Blackwell, 512 calibration images,
+  imgsz 640, batch 1, nms=False, val() on all 5000 images: YOLO26s INT8 mAP50-95 44.33 → 46.13, mAP50 59.60 → 62.51.
+- So the fix helps there too, but less: +1.8 mAP vs +6.7 on our RTX 3050 (39.79 → 46.53); after the fix both ≈ 46.
+  The stock regression depends on the GPU; cause not measured (per-GPU kernel choice is one candidate). Paper §3.6 states
+  it that way, without comparing his INT8 to our FP16 (different GPUs); §4 fix 1 and the references cite #27775.
+- arXiv endorsement: no reply from Glenn by 2026-12-18 (asked 2026-12-14); a follow-up email draft was given to Om.

@@ -323,12 +323,22 @@ YOLO26n (duplicates there); we have not isolated whether the calibration loader,
 As with ORT's calibrators above, the form depends on the calibration; the source and the fix do not. Runs:
 `runs/2026-12-15_ul-shipped-trt11-yolo26n_144754`, `…-yolo26s_145133` (`src/ul_shipped_check.py`, `src/ul_shipped_oppoint.py`).
 
+Ultralytics merged the exclusion into its TensorRT 11 INT8 export (ultralytics#27775 by this paper's author, merged
+2026-12-17). Ultralytics reproduced the YOLO26s result on different hardware: on an RTX PRO 6000 Blackwell with the same
+settings (TensorRT 11.5.0.63, 512 calibration images, `nms=False`, `val()` on all 5000 images), its INT8 mAP50-95 went
+from 44.33 to 46.13 with the exclusion (mAP50 59.60 → 62.51), and the result went into Ultralytics' TensorRT guide. The
+exclusion helps on both GPUs, but by different amounts: +1.8 mAP there against +6.7 on the RTX 3050 (39.79 → 46.53), with
+similar mAP after the fix (46.1 vs 46.5). The stock engine's regression therefore depends on the GPU. We have not
+measured why; TensorRT builds different kernels per GPU, which is one candidate. The regression should be measured on
+the target GPU, and the fix helps on both.
+
 ## 4. Three cheap fixes
 
 1. **Mixed precision for one branch.** Keeping the one-to-one class branch (15 of 126 convolutions in YOLO26n) in FP32 removes the
    penalty on full val (objects lost 3.4% vs 3.5% for the NMS head; ΔAP −2.02, now better than the NMS head's −2.29) and on YOLO26s
    full val (extra loss +4.0 → +0.8 pp; ΔAP −2.07 vs the NMS head's −2.48). Under Entropy calibration it also stops the
-   duplicate leak on all four models, and under Ultralytics' ModelOpt TensorRT recipe on YOLO26n/s (§3.6).
+   duplicate leak on all four models, and under Ultralytics' ModelOpt TensorRT recipe on YOLO26n/s (§3.6), where Ultralytics
+   now ships it (ultralytics#27775).
 2. **Keep the head's output convolutions in float.** Three convolutions on YOLO26n (or all twelve, matching Ultralytics' TensorRT
    rule) remove about three quarters of the extra object loss (75–79%, §3.4). They are 2.0% of a one-to-one YOLO26n's multiply-accumulates and 0.8%
    of YOLO26s's, so the speed cost is bounded by compute share plus a Q/DQ boundary per conv. Ultralytics' ONNX INT8 export
@@ -487,7 +497,7 @@ Links as checked in NOTES.md (§8 re-checks, 2026-11-28; re-checked 2026-12-04).
 - Sun et al. 2021, What Makes for End-to-End Object Detection? (ICML). arXiv 2012.05780
 - Synaptics yolov26n_od model card. huggingface.co/Synaptics/yolov26n_od
 - The Undetected Damage of Quantization on Retrieval 2026. arXiv 2609.24322
-- Ultralytics issues #24668, #27751; PRs #25020, #27340, #27450, #27520; Hailo and end-to-end detection guides (docs.ultralytics.com). github.com/ultralytics/ultralytics
+- Ultralytics issues #24668, #27751; PRs #25020, #27340, #27450, #27520, #27775; Hailo and end-to-end detection guides (docs.ultralytics.com). github.com/ultralytics/ultralytics
 - Wang et al. 2021, DeFCN/POTO (CVPR).
 - Wang et al. 2024, YOLOv10 (NeurIPS). arXiv 2405.14458
 - Xia et al. 2021, Dilemma between Confidence and Calibration in Quantized NNs (NeurIPS Workshop, ICBINB). arXiv 2111.08163
