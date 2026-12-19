@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use this work, please cite it as below."
+message: "If you use this work, please cite the paper (preferred-citation below)."
 title: "INT8 Quantization Hits the One-to-One Head: A Paired Study of NMS-Free Detectors"
 authors:
   - family-names: Rode
@@ -24,3 +24,16 @@ keywords:
   - NMS-free
   - YOLO
   - TensorRT
+preferred-citation:
+  type: generic
+  title: "INT8 Quantization Hits the One-to-One Head: A Paired Study of NMS-Free Detectors"
+  authors:
+    - family-names: Rode
+      given-names: Om
+      affiliation: Independent Researcher
+  year: 2026
+  publisher:
+    name: Zenodo
+  doi: 10.5281/zenodo.25417219
+  url: "https://doi.org/10.5281/zenodo.25417219"
+  notes: "Preprint"

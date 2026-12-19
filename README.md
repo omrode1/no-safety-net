@@ -2,10 +2,11 @@
 
 **A paired study of NMS-free detectors (YOLO26, YOLOv10) under INT8 post-training quantization.**
 
-📄 **Paper:** [latest PDF](https://github.com/omrode1/no-safety-net/releases/latest) ·
+📄 **Paper:** [preprint on Zenodo](https://doi.org/10.5281/zenodo.25417219) · [latest PDF](https://github.com/omrode1/no-safety-net/releases/latest) ·
 source [`paper/draft.md`](paper/draft.md) · LaTeX [`paper/latex/`](paper/latex/)
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25417092.svg)](https://doi.org/10.5281/zenodo.25417092)
+Paper [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25417219.svg)](https://doi.org/10.5281/zenodo.25417219) ·
+Code [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25417092.svg)](https://doi.org/10.5281/zenodo.25417092)
 
 End-to-end detectors replace non-maximum suppression (NMS) with a *one-to-one* head, which must keep each object's top
 prediction above its neighbours. Their checkpoints also carry the *one-to-many* head used in training. That head gives a
@@ -86,12 +87,26 @@ Tests: `pip install -r requirements-test.txt && pytest tests`.
 
 ## Citation
 
-The DOI below always points to the latest archived release (each `writeup-v*` release is archived on Zenodo).
+Please cite the paper (preprint on Zenodo; the arXiv version will be added when it is posted):
 
 ```bibtex
 @misc{rode2026int8oneone,
+  author       = {Rode, Om},
+  title        = {{INT8} Quantization Hits the One-to-One Head: A Paired Study of {NMS}-Free Detectors},
+  year         = {2026},
+  howpublished = {Preprint, Zenodo},
+  publisher    = {Zenodo},
+  doi          = {10.5281/zenodo.25417219},
+  url          = {https://doi.org/10.5281/zenodo.25417219}
+}
+```
+
+To cite the code itself (each `writeup-v*` release is archived on Zenodo; this DOI points to the latest):
+
+```bibtex
+@software{rode2026nosafetynet,
   author    = {Rode, Om},
-  title     = {{INT8} Quantization Hits the One-to-One Head: A Paired Study of {NMS}-Free Detectors},
+  title     = {no-safety-net: code and run metadata for "{INT8} Quantization Hits the One-to-One Head"},
   year      = {2026},
   publisher = {Zenodo},
   doi       = {10.5281/zenodo.25417092},
@@ -101,4 +116,4 @@ The DOI below always points to the latest archived release (each `writeup-v*` re
 
 ## License
 
-Code: [MIT](LICENSE). The paper text is licensed separately, on its arXiv page.
+Code: [MIT](LICENSE). The paper (Zenodo preprint) is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
