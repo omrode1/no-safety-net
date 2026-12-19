@@ -299,7 +299,11 @@ def convert(md: str) -> tuple[str, list[Path]]:
 
     author = inline(meta[0]) if meta else ""
     date = inline(meta[1]) if len(meta) > 1 else ""
-    head = [PREAMBLE, r"\begin{document}", r"\twocolumn[", r"\begin{@twocolumnfalse}", r"\begin{center}",
+    # PDF Title/Author fields: Google Scholar and reference managers read these, and without them the PDF's metadata
+    # is empty. Plain ASCII text (title as written, author = the bold name on the author line) so pdfLaTeX takes it too.
+    name = re.search(r"\*\*(.+?)\*\*", meta[0]) if meta else None
+    pdf_info = r"\hypersetup{pdftitle={" + title + r"}, pdfauthor={" + (name.group(1) if name else "") + r"}}"
+    head = [PREAMBLE, pdf_info, r"\begin{document}", r"\twocolumn[", r"\begin{@twocolumnfalse}", r"\begin{center}",
             r"{\LARGE\bfseries " + inline(title) + r"\par}\vspace{8pt}",
             r"{\large " + author + r"\par}\vspace{3pt}",
             r"{\footnotesize " + date + r"\par}", r"\end{center}",
