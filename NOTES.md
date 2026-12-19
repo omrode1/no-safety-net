@@ -1320,3 +1320,15 @@ Ultralytics' `speed` (pre + inference + post). Run: `runs/2026-12-17_latency-ul-
   The stock regression depends on the GPU; cause not measured (per-GPU kernel choice is one candidate). Paper §3.6 states
   it that way, without comparing his INT8 to our FP16 (different GPUs); §4 fix 1 and the references cite #27775.
 - arXiv endorsement: no reply from Glenn by 2026-12-18 (asked 2026-12-14); a follow-up email draft was given to Om.
+
+## 2026-12-18 · Purged non-paper runs and all raw prediction dumps (disk space)
+- Why: the root disk was 95% full (28 GB free) and `runs/` was 54 GB, almost all of it `dumps/*.npz` (uncompressed raw
+  predictions; compression would only have saved ~16%). Om asked to keep only the runs the paper needs and purge the rest.
+- Kept (59 dirs): every run cited in `paper/draft.md`, the runs those depend on (found by following run ids in their
+  `config.json`/`*.md`/`*.txt`, e.g. the headline figure's phase3 sources), and `2026-12-17_latency-ul-trt11_104927`
+  (the #27775 latency table). Their metrics, configs, figures, step logs, ONNX and engines stay; their `dumps/` are gone.
+- Deleted: the other 220 run dirs (subset500 sweeps, superseded full-val attempts, failed runs) and `dumps/` everywhere.
+  Git-tracked metadata of those runs (configs, metrics, small figures) was restored from git, so NOTES citations still resolve.
+- Result: `runs/` 54 GB → 2.1 GB, disk 79 GB free (84%).
+- Consequence: no raw predictions exist on this machine any more. A new metric on an old run means re-running that run's
+  script (same config, same seed). START_HERE §6 and CLAUDE.md updated to say so.
