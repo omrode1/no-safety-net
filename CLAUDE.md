@@ -34,8 +34,9 @@ Om is learning while building: explain *why* in commits and NOTES, not just *wha
 - Environment: see README "Reproduce" (`requirements.lock` + TensorRT 10.15.1.29 `--no-deps`). Same versions everywhere
   (torch 2.14.1+cu126, ORT 1.32.0, Ultralytics 8.4.220, numpy 2.4.6), so results stay comparable.
 - Data and weights are not in git: `python src/fetch_data.py` (COCO val2017 + the fixed calibration pool); Ultralytics
-  downloads `yolo26n.pt` etc. on first use. Raw prediction dumps of past runs exist only on the machine that made them;
-  every metric is recomputable by re-running the run's script.
+  downloads `yolo26n.pt` etc. on first use. Raw prediction dumps of past runs exist only on the machine that made them,
+  and on the 3050 box they were purged on 2026-12-18 (Om's call, disk space; NOTES 2026-12-18). Every metric is
+  recomputable by re-running the run's script.
 - Tests: `pytest tests` (73 tests). If a ROS or other system pytest plugin breaks collection:
   `env -u PYTHONPATH PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest tests`. `upstream/` holds bug repros that are
   expected to fail on ORT 1.32.0; don't count them.

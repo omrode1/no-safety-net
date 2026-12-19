@@ -130,8 +130,10 @@ int8-nmsfree/
 ## 6. Guardrails for the agent
 
 - Ask Om before downloading anything over about 2 GB, and before training (QAT).
-- Never delete or overwrite `runs/`. Every run writes a new directory with config, versions, git hash and seed.
-- Keep raw predictions. Metrics must be recomputable from dumps without re-running models.
+- Never overwrite `runs/`. Every run writes a new directory with config, versions, git hash and seed. Don't delete runs
+  without Om's say-so (Om purged the non-paper ones on 2026-12-18 for disk space; NOTES 2026-12-18).
+- Keep raw predictions while a run's analysis is open. Metrics must be recomputable from dumps without re-running models;
+  once the numbers are in `metrics.json` and the paper, dumps may be dropped (re-create them by re-running the run's script).
 - If INT8 AP drops by more than 10 points, or a model returns zero detections, **stop and diagnose**. It is almost certainly §3.1 or §3.2, not a finding.
 - Log every surprise in `NOTES.md` with the command that produced it.
 - Om is learning while building. Explain *why* in commit messages and NOTES, not just *what*.
