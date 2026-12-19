@@ -7,7 +7,16 @@ authors:
 type: software
 license: MIT
 repository-code: "https://github.com/omrode1/no-safety-net"
-date-released: 2026-12-14
+version: writeup-v1.0-rc5
+doi: 10.5281/zenodo.25417092
+date-released: 2026-12-19
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25417092
+    description: "Concept DOI (all versions, resolves to the latest)"
+  - type: doi
+    value: 10.5281/zenodo.25417093
+    description: "This version (writeup-v1.0-rc5)"
 keywords:
   - object detection
   - quantization

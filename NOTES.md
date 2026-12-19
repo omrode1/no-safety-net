@@ -1332,3 +1332,13 @@ Ultralytics' `speed` (pre + inference + post). Run: `runs/2026-12-17_latency-ul-
 - Result: `runs/` 54 GB → 2.1 GB, disk 79 GB free (84%).
 - Consequence: no raw predictions exist on this machine any more. A new metric on an old run means re-running that run's
   script (same config, same seed). START_HERE §6 and CLAUDE.md updated to say so.
+
+## 2026-12-19 · Release writeup-v1.0-rc5 and Zenodo DOI
+- Release `writeup-v1.0-rc5` (tag on a6c7356; assets draft.pdf, draft-latex.pdf) adds the §3.6 ModelOpt/TensorRT 11 results and
+  Ultralytics' Blackwell reproduction.
+- Om switched the repo on in Zenodo's GitHub integration; `.zenodo.json` (#54) sets the record's metadata. Zenodo archived the
+  release: version DOI 10.5281/zenodo.25417093, concept DOI (all versions) 10.5281/zenodo.25417092,
+  https://zenodo.org/records/25417093.
+- README and CITATION.cff cite the concept DOI, so they stay valid when later releases add versions. Every published
+  GitHub release from now on gets its own Zenodo version automatically; a draft release does not.
+- Why: the paper is citable now, while arXiv waits on a cs.CV endorsement. Once on arXiv, cite both.

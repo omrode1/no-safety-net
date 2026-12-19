@@ -5,6 +5,8 @@
 📄 **Paper:** [latest PDF](https://github.com/omrode1/no-safety-net/releases/latest) ·
 source [`paper/draft.md`](paper/draft.md) · LaTeX [`paper/latex/`](paper/latex/)
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25417092.svg)](https://doi.org/10.5281/zenodo.25417092)
+
 End-to-end detectors replace non-maximum suppression (NMS) with a *one-to-one* head, which must keep each object's top
 prediction above its neighbours. Their checkpoints also carry the *one-to-many* head used in training. That head gives a
 built-in control: one backbone, quantized once, feeding both heads. This repository uses that pairing to measure what INT8
@@ -84,12 +86,16 @@ Tests: `pip install -r requirements-test.txt && pytest tests`.
 
 ## Citation
 
+The DOI below always points to the latest archived release (each `writeup-v*` release is archived on Zenodo).
+
 ```bibtex
 @misc{rode2026int8oneone,
-  author = {Rode, Om},
-  title  = {{INT8} Quantization Hits the One-to-One Head: A Paired Study of {NMS}-Free Detectors},
-  year   = {2026},
-  url    = {https://github.com/omrode1/no-safety-net}
+  author    = {Rode, Om},
+  title     = {{INT8} Quantization Hits the One-to-One Head: A Paired Study of {NMS}-Free Detectors},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25417092},
+  url       = {https://github.com/omrode1/no-safety-net}
 }
 ```
 
