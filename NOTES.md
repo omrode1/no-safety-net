@@ -1342,3 +1342,14 @@ Ultralytics' `speed` (pre + inference + post). Run: `runs/2026-12-17_latency-ul-
 - README and CITATION.cff cite the concept DOI, so they stay valid when later releases add versions. Every published
   GitHub release from now on gets its own Zenodo version automatically; a draft release does not.
 - Why: the paper is citable now, while arXiv waits on a cs.CV endorsement. Once on arXiv, cite both.
+
+## 2026-12-19 · Paper posted as a Zenodo preprint (for Google Scholar)
+- Why: the code record (10.5281/zenodo.25417092) is type "software" with only a repo zip, which Google Scholar usually skips.
+  Om uploaded the LaTeX PDF (rc5 content; PDF Title/Author metadata set) as Publication → Preprint, CC BY 4.0:
+  https://zenodo.org/records/25417220, version DOI 10.5281/zenodo.25417220, concept DOI 10.5281/zenodo.25417219.
+  Related works: "is supplemented by" the code DOI and the GitHub repo.
+- README and CITATION.cff now cite the preprint as the paper (concept DOI) and the code DOI separately; `.zenodo.json`
+  links future code releases back to the preprint ("is supplement to").
+- Om also adds the preprint to their Google Scholar profile by hand. Scholar indexing of the Zenodo record itself is not
+  guaranteed (typically weeks). When the arXiv version is posted, add it as a new related work and cite both.
+- `paper/md2tex.py` does not set PDF Title/Author yet; the upload copy was patched by hand.
